@@ -138,13 +138,13 @@
       transition: width 0.2s ease-out;
     }
 
-    /* Sleek Top-Center Controls Pill */
+    /* Sleek Bottom-Center Controls Pill (Zero overlap with top-left HP bars!) */
     .controls-pill {
-      position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
       z-index: 12; display: flex; align-items: center; gap: 10px;
       padding: 5px 13px; border-radius: 999px;
-      background: rgba(10, 13, 19, 0.68);
-      border: 1px solid rgba(176, 158, 118, 0.32);
+      background: rgba(10, 13, 19, 0.76);
+      border: 1px solid rgba(176, 158, 118, 0.34);
       backdrop-filter: blur(6px);
       color: #cbd5e1; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 11.5px; white-space: nowrap;
@@ -251,12 +251,12 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.22;
+    renderer.toneMappingExposure = 0.72;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x303946);
-    scene.fog = new THREE.FogExp2(0x323c4a, 0.0155);
+    scene.background = new THREE.Color(0x181f29);
+    scene.fog = new THREE.FogExp2(0x1b232f, 0.0175);
 
     // Build real PBR Reflection Environment via PMREMGenerator so metallic steel & puddles gleam!
     function buildStormEnvironment() {
@@ -772,12 +772,12 @@
     scene.add(knight);
 
     const steelPlateMat = new THREE.MeshStandardMaterial({
-      color: 0x9aa6b5,
+      color: 0x6b7685,
       bumpMap: steelBump,
-      bumpScale: 0.018,
-      metalness: 0.82,
-      roughness: 0.28,
-      envMapIntensity: 1.65
+      bumpScale: 0.022,
+      metalness: 0.85,
+      roughness: 0.3,
+      envMapIntensity: 1.35
     });
     const darkIronMat = new THREE.MeshStandardMaterial({
       color: 0x464e59,
@@ -900,41 +900,52 @@
       knight.add(leg);
     }
 
-    // Left Arm + Curved Kite Shield strapped to forearm
+    // Left Arm (+X in right-handed +Z-forward local space!) + Solid Medieval Heater Shield
     const shieldArm = new THREE.Group();
-    shieldArm.position.set(-0.36, 1.46, 0.02);
+    shieldArm.position.set(0.36, 1.46, 0.02);
     knight.add(shieldArm);
 
     const leftVambrace = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.062, 0.44, 7), steelPlateMat);
-    leftVambrace.position.set(-0.04, -0.22, 0.06);
+    leftVambrace.position.set(0.04, -0.22, 0.06);
     leftVambrace.rotation.x = 0.35;
     shieldArm.add(leftVambrace);
 
-    const shieldBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.34, 0.16, 0.78, 6, 1, false, -0.75, 1.5),
-      darkIronMat
-    );
-    shieldBody.position.set(-0.18, -0.24, 0.14);
-    shieldBody.rotation.y = -Math.PI * 0.42;
-    shieldBody.rotation.z = 0.12;
-    shieldBody.castShadow = true;
-    shieldArm.add(shieldBody);
+    const shieldGroup = new THREE.Group();
+    shieldGroup.position.set(0.16, -0.24, 0.08);
+    shieldGroup.rotation.y = 0.36;
+    shieldGroup.rotation.x = 0.14;
+    shieldArm.add(shieldGroup);
 
-    // Right Arm + Long Broadsword held diagonally ready (exact Dark Souls stance!)
+    const shieldUpper = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.44, 0.48), darkIronMat);
+    shieldUpper.castShadow = true;
+    shieldGroup.add(shieldUpper);
+
+    const shieldTip = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.38, 4), darkIronMat);
+    shieldTip.scale.set(0.22, 1, 1);
+    shieldTip.rotation.z = Math.PI;
+    shieldTip.rotation.y = Math.PI / 4;
+    shieldTip.position.y = -0.38;
+    shieldGroup.add(shieldTip);
+
+    const shieldRimTop = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.04, 0.5), brassTrimMat);
+    shieldRimTop.position.y = 0.22;
+    shieldGroup.add(shieldRimTop);
+
+    // Right Arm (-X in +Z-forward local space!) + Long Broadsword held diagonally ready
     const swordArm = new THREE.Group();
-    swordArm.position.set(0.36, 1.46, 0.02);
+    swordArm.position.set(-0.36, 1.46, 0.02);
     knight.add(swordArm);
 
     const rightVambrace = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.062, 0.46, 7), steelPlateMat);
-    rightVambrace.position.set(0.05, -0.24, 0.06);
+    rightVambrace.position.set(-0.05, -0.24, 0.06);
     rightVambrace.rotation.x = 0.28;
-    rightVambrace.rotation.z = -0.15;
+    rightVambrace.rotation.z = 0.15;
     swordArm.add(rightVambrace);
 
     const swordGroup = new THREE.Group();
-    swordGroup.position.set(0.09, -0.46, 0.16);
+    swordGroup.position.set(-0.09, -0.46, 0.16);
     swordGroup.rotation.x = 1.05;
-    swordGroup.rotation.z = -0.18;
+    swordGroup.rotation.z = 0.18;
     swordArm.add(swordGroup);
 
     const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.26, 6), darkIronMat);
