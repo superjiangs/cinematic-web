@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Greymourn — Playable Gothic 3D WebGL Demo | Cinematic Web</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #141820; font-family: Georgia, "Times New Roman", serif; }
+    #canvas-wrap { position: fixed; inset: 0; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Cinematic Vignette & Subtle Rain Mist Overlay */
+    .vignette {
+      position: fixed; inset: 0; pointer-events: none;
+      background:
+        radial-gradient(ellipse at 50% 45%, transparent 52%, rgba(7, 9, 13, 0.72) 100%),
+        linear-gradient(180deg, rgba(16, 20, 28, 0.38) 0%, transparent 22%, transparent 78%, rgba(8, 10, 14, 0.68) 100%);
+    }
+
+    /* Top-Left Souls Status Bars & Quest */
+    .hud-tl {
+      position: fixed; top: 24px; left: 26px; pointer-events: none;
+      display: flex; flex-direction: column; gap: 10px; z-index: 10;
+    }
+    .status-row { display: flex; align-items: center; gap: 12px; }
+    .crest {
+      width: 52px; height: 60px; position: relative; flex-shrink: 0;
+      background: linear-gradient(160deg, #3a3f47 0%, #171a20 65%, #0d0f13 100%);
+      border: 2px solid #9a8658;
+      border-radius: 6px 6px 26px 26px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.8), inset 0 0 12px rgba(206, 178, 112, 0.25);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .crest::before {
+      content: ""; position: absolute; width: 2px; height: 38px;
+      background: linear-gradient(180deg, #d6be86, #7a663b);
+    }
+    .crest::after {
+      content: ""; position: absolute; width: 26px; height: 2px;
+      background: linear-gradient(90deg, #7a663b, #d6be86, #7a663b);
+      top: 22px;
+    }
+    .bars { display: flex; flex-direction: column; gap: 6px; }
+    .bar-track {
+      height: 9px; background: rgba(12, 14, 18, 0.85);
+      border: 1px solid rgba(176, 158, 118, 0.55);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.75);
+      position: relative; overflow: hidden;
+    }
+    .bar-hp { width: 260px; }
+    .bar-stamina { width: 215px; }
+    .bar-mana { width: 192px; }
+    .bar-fill { height: 100%; transition: width 0.2s ease-out; }
+    .fill-hp { background: linear-gradient(90deg, #5e7447, #8ca868); width: 92%; }
+    .fill-stamina { background: linear-gradient(90deg, #7b8475, #aeb8a4); width: 100%; }
+    .fill-mana { background: linear-gradient(90deg, #4b6e8c, #74a2c7); width: 84%; }
+
+    .quest-line {
+      margin-left: 64px; display: flex; align-items: center; gap: 8px;
+      color: #d7ceb8; font-size: 13px; letter-spacing: 0.04em;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.95);
+    }
+    .quest-diamond { color: #d8a94b; font-size: 11px; }
+
+    /* Top-Right Circular Radar Minimap */
+    .hud-tr {
+      position: fixed; top: 24px; right: 28px; width: 118px; height: 118px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(18, 20, 24, 0.92) 0%, rgba(7, 8, 10, 0.97) 100%);
+      border: 2px solid rgba(168, 145, 96, 0.65);
+      box-shadow: 0 8px 28px rgba(0,0,0,0.85), inset 0 0 18px rgba(0,0,0,0.9);
+      pointer-events: none; z-index: 10; overflow: hidden;
+    }
+    #radar-canvas { width: 100%; height: 100%; display: block; }
+
+    /* Bottom-Left Diamond Quick-Slots & Greymourn Title */
+    .hud-bl {
+      position: fixed; bottom: 22px; left: 28px; z-index: 10;
+      display: flex; align-items: flex-end; gap: 22px; pointer-events: none;
+    }
+    .dpad { position: relative; width: 98px; height: 98px; }
+    .slot {
+      position: absolute; width: 34px; height: 34px;
+      background: rgba(14, 16, 21, 0.88);
+      border: 1.5px solid rgba(176, 152, 102, 0.65);
+      transform: rotate(45deg);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.8);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .slot.active {
+      border-color: #f5c469;
+      box-shadow: 0 0 14px rgba(245, 196, 105, 0.55);
+    }
+    .slot span { transform: rotate(-45deg); font-size: 15px; color: #e5dcc8; }
+    .slot-top { top: 2px; left: 32px; }
+    .slot-left { top: 32px; left: 2px; }
+    .slot-right { top: 32px; left: 62px; }
+    .slot-bottom { top: 62px; left: 32px; }
+
+    .area-title {
+      color: #e6dfd0; font-size: 18px; letter-spacing: 0.05em;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.95);
+      padding-bottom: 4px;
+    }
+
+    /* Bottom-Right Souls Counter */
+    .hud-br {
+      position: fixed; bottom: 24px; right: 32px; z-index: 10; pointer-events: none;
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 14px;
+      background: linear-gradient(90deg, transparent, rgba(12, 14, 18, 0.82) 30%);
+      border-bottom: 1px solid rgba(168, 145, 96, 0.45);
+      color: #e5dec9; font-size: 16px; letter-spacing: 0.06em;
+      text-shadow: 0 2px 6px #000;
+    }
+
+    /* Dramatic Souls Boss Health Bar (Reveals when approaching the Dragon) */
+    .boss-hud {
+      position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+      width: min(640px, 78vw); z-index: 10; pointer-events: none;
+      opacity: 0; transition: opacity 0.6s ease;
+    }
+    .boss-hud.visible { opacity: 1; }
+    .boss-name {
+      color: #e8dfd0; font-size: 15px; letter-spacing: 0.08em; margin-bottom: 6px;
+      text-shadow: 0 2px 8px #000;
+      display: flex; justify-content: space-between;
+    }
+    .boss-track {
+      width: 100%; height: 10px; background: rgba(10, 10, 12, 0.9);
+      border: 1px solid rgba(186, 156, 102, 0.7);
+      box-shadow: 0 4px 18px rgba(0,0,0,0.9);
+    }
+    .boss-fill {
+      height: 100%; width: 100%;
+      background: linear-gradient(90deg, #6e1414, #b92b27, #df5646);
+      transition: width 0.2s ease-out;
+    }
+
+    /* Subtle Top-Center Interactive Controls Guide */
+    .controls-pill {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 12; display: flex; align-items: center; gap: 12px;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(11, 14, 20, 0.72);
+      border: 1px solid rgba(176, 158, 118, 0.35);
+      backdrop-filter: blur(6px);
+      color: #cbd5e1; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 12px; letter-spacing: 0.02em;
+    }
+    .controls-pill a {
+      color: #fbbf24; text-decoration: none; font-weight: 600; pointer-events: auto;
+    }
+    .controls-pill kbd {
+      background: rgba(255,255,255,0.1); padding: 1px 5px; border-radius: 4px;
+      font-size: 11px; color: #f8fafc;
+    }
+
+    /* Mobile Touch Controls */
+    .touch-pad {
+      position: fixed; bottom: 115px; right: 24px; z-index: 15;
+      display: none; gap: 10px;
+    }
+    @media (max-width: 820px), (pointer: coarse) {
+      .touch-pad { display: flex; }
+      .controls-pill { font-size: 11px; top: auto; bottom: 125px; left: 24px; transform: none; }
+    }
+    .t-btn {
+      width: 50px; height: 50px; border-radius: 50%;
+      background: rgba(20, 24, 32, 0.8); border: 1.5px solid rgba(214, 182, 118, 0.65);
+      color: #f3ead6; font-size: 13px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div class="vignette"></div>
+
+  <!-- Top-Left Souls HUD -->
+  <div class="hud-tl">
+    <div class="status-row">
+      <div class="crest"></div>
+      <div class="bars">
+        <div class="bar-track bar-hp"><div id="hp-fill" class="bar-fill fill-hp"></div></div>
+        <div class="bar-track bar-stamina"><div id="st-fill" class="bar-fill fill-stamina"></div></div>
+        <div class="bar-track bar-mana"><div id="mp-fill" class="bar-fill fill-mana"></div></div>
+      </div>
+    </div>
+    <div class="quest-line">
+      <span class="quest-diamond">✦</span>
+      <span id="quest-text">Reach the Reliquary</span>
+    </div>
+  </div>
+
+  <!-- Top-Center Controls & Open-Source Credit -->
+  <div class="controls-pill">
+    <span><kbd>WASD</kbd> Walk · <kbd>Shift</kbd> Sprint · <kbd>Click</kbd> Slash · <kbd>F</kbd> Dragonfire · <kbd>Drag</kbd> Orbit</span>
+    <a href="https://github.com/superjiangs/cinematic-web" target="_blank" rel="noopener">★ Free MIT Code</a>
+  </div>
+
+  <!-- Top-Right Radar Minimap -->
+  <div class="hud-tr">
+    <canvas id="radar-canvas" width="140" height="140"></canvas>
+  </div>
+
+  <!-- Boss Health Bar -->
+  <div id="boss-hud" class="boss-hud">
+    <div class="boss-name">
+      <span>Vaelgor, Warden of the Reliquary</span>
+      <span id="boss-dmg-text"></span>
+    </div>
+    <div class="boss-track"><div id="boss-fill" class="boss-fill"></div></div>
+  </div>
+
+  <!-- Bottom-Left Equipment D-Pad & Area Name -->
+  <div class="hud-bl">
+    <div class="dpad">
+      <div id="slot-flask" class="slot slot-top"><span>🧪</span></div>
+      <div id="slot-sword" class="slot slot-left active"><span>🗡️</span></div>
+      <div id="slot-fire" class="slot slot-right"><span>🔥</span></div>
+      <div class="slot slot-bottom"><span>🛡️</span></div>
+    </div>
+    <div class="area-title">Greymourn</div>
+  </div>
+
+  <!-- Bottom-Right Souls Counter -->
+  <div class="hud-br">
+    <span style="color:#c9a65c;font-size:12px;">❖</span>
+    <span id="souls-count">1680</span>
+  </div>
+
+  <!-- Mobile Action Buttons -->
+  <div class="touch-pad">
+    <button id="btn-forward" class="t-btn">▲</button>
+    <button id="btn-slash" class="t-btn">⚔️</button>
+    <button id="btn-fire" class="t-btn">🔥</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // =========================================================================
+    // 1. RENDERER, SCENE, STORM FOG & CINEMATIC TONE MAPPING
+    // =========================================================================
+    const container = document.getElementById('canvas-wrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const SKY_COLOR = new THREE.Color(0x28313d);
+    scene.background = SKY_COLOR;
+    scene.fog = new THREE.FogExp2(0x2b3441, 0.0145);
+
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 260);
+
+    // =========================================================================
+    // 2. PROCEDURAL TEXTURES (WET COBBLESTONE, PUDDLE ROUGHNESS & STONE WALLS)
+    // =========================================================================
+    function createWetStoneTextures() {
+      const size = 512;
+      const diffCanvas = document.createElement('canvas');
+      const roughCanvas = document.createElement('canvas');
+      const bumpCanvas = document.createElement('canvas');
+      diffCanvas.width = roughCanvas.width = bumpCanvas.width = size;
+      diffCanvas.height = roughCanvas.height = bumpCanvas.height = size;
+
+      const dCtx = diffCanvas.getContext('2d');
+      const rCtx = roughCanvas.getContext('2d');
+      const bCtx = bumpCanvas.getContext('2d');
+
+      dCtx.fillStyle = '#1f242c';
+      dCtx.fillRect(0, 0, size, size);
+      rCtx.fillStyle = '#484848';
+      rCtx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#707070';
+      bCtx.fillRect(0, 0, size, size);
+
+      // Stone slabs grid with subtle variations
+      const rows = 8, cols = 6;
+      const cellH = size / rows, cellW = size / cols;
+      for (let r = 0; r < rows; r++) {
+        const offset = (r % 2) * (cellW * 0.5);
+        for (let c = -1; c <= cols; c++) {
+          const x = c * cellW + offset;
+          const y = r * cellH;
+          const shade = 28 + ((r * 17 + c * 31) % 18);
+          dCtx.fillStyle = `rgb(${shade}, ${shade + 4}, ${shade + 9})`;
+          dCtx.fillRect(x + 2, y + 2, cellW - 4, cellH - 4);
+
+          bCtx.fillStyle = `rgb(${120 + (shade % 30)}, ${120 + (shade % 30)}, ${120 + (shade % 30)})`;
+          bCtx.fillRect(x + 3, y + 3, cellW - 6, cellH - 6);
+        }
+      }
+
+      // Glossy rainwater puddles down the center path (low roughness = mirror reflection!)
+      for (let i = 0; i < 26; i++) {
+        const px = size * (0.2 + Math.random() * 0.6);
+        const py = Math.random() * size;
+        const rx = 28 + Math.random() * 68;
+        const ry = 18 + Math.random() * 48;
+        const grad = rCtx.createRadialGradient(px, py, 2, px, py, Math.max(rx, ry));
+        grad.addColorStop(0, 'rgba(8, 8, 8, 0.95)');
+        grad.addColorStop(0.65, 'rgba(22, 22, 22, 0.75)');
+        grad.addColorStop(1, 'rgba(95, 95, 95, 0)');
+        rCtx.fillStyle = grad;
+        rCtx.beginPath();
+        rCtx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+        rCtx.fill();
+
+        dCtx.fillStyle = 'rgba(12, 16, 22, 0.35)';
+        dCtx.beginPath();
+        dCtx.ellipse(px, py, rx * 0.9, ry * 0.9, 0, 0, Math.PI * 2);
+        dCtx.fill();
+      }
+
+      const wrap = (canvas) => {
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2.5, 16);
+        return tex;
+      };
+      return { map: wrap(diffCanvas), roughnessMap: wrap(roughCanvas), bumpMap: wrap(bumpCanvas) };
+    }
+
+    function createCastleStoneTex() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#252a32';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let r = 0; r < 8; r++) {
+        const off = (r % 2) * 32;
+        for (let col = -1; col < 5; col++) {
+          const v = 34 + ((r * 13 + col * 29) % 16);
+          ctx.fillStyle = `rgb(${v}, ${v + 3}, ${v + 7})`;
+          ctx.fillRect(col * 64 + off + 1, r * 32 + 1, 61, 29);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 5);
+      return tex;
+    }
+
+    const roadTex = createWetStoneTextures();
+    const wallTex = createCastleStoneTex();
+
+    // =========================================================================
+    // 3. MOODY GOTHIC LIGHTING + LIGHTNING FLASHES
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight(0x6e85a6, 0x151920, 1.35);
+    scene.add(hemiLight);
+
+    const moonDir = new THREE.DirectionalLight(0x9cb4d8, 1.9);
+    moonDir.position.set(-18, 36, 22);
+    moonDir.castShadow = true;
+    moonDir.shadow.mapSize.set(2048, 2048);
+    moonDir.shadow.camera.near = 2;
+    moonDir.shadow.camera.far = 120;
+    moonDir.shadow.camera.left = -22;
+    moonDir.shadow.camera.right = 22;
+    moonDir.shadow.camera.top = 38;
+    moonDir.shadow.camera.bottom = -38;
+    scene.add(moonDir);
+
+    // Backlight behind Gothic Cathedral to carve dramatic dragon & spire silhouettes
+    const rimLight = new THREE.DirectionalLight(0x7c96be, 1.25);
+    rimLight.position.set(0, 24, -65);
+    scene.add(rimLight);
+
+    // Warm puddle bounce light from Reliquary Dragon Altar
+    const altarGlow = new THREE.PointLight(0xff5a1f, 2.8, 34, 1.6);
+    altarGlow.position.set(0, 5.5, -24);
+    scene.add(altarGlow);
+
+    // =========================================================================
+    // 4. GOTHIC CAUSEWAY BRIDGE, BATTLEMENT PARAPETS & TWIN-SPIRE CATHEDRAL
+    // =========================================================================
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const bridgeMat = new THREE.MeshStandardMaterial({
+      map: roadTex.map,
+      roughnessMap: roadTex.roughnessMap,
+      bumpMap: roadTex.bumpMap,
+      bumpScale: 0.06,
+      metalness: 0.28,
+      roughness: 0.65
+    });
+
+    const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(10.6, 1.2, 76), bridgeMat);
+    bridgeDeck.position.set(0, -0.6, -12);
+    bridgeDeck.receiveShadow = true;
+    worldGroup.add(bridgeDeck);
+
+    const stoneMat = new THREE.MeshStandardMaterial({
+      map: wallTex,
+      roughness: 0.82,
+      metalness: 0.12
+    });
+    const darkMossMat = new THREE.MeshStandardMaterial({ color: 0x1d241e, roughness: 0.95 });
+
+    // Left & Right Crenellated Bridge Parapets + Gothic Turret Spires
+    for (const side of [-1, 1]) {
+      const wallBase = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.45, 76), stoneMat);
+      wallBase.position.set(side * 5.4, 0.65, -12);
+      wallBase.castShadow = true;
+      wallBase.receiveShadow = true;
+      worldGroup.add(wallBase);
+
+      // Merlons along the parapet
+      for (let z = 22; z >= -46; z -= 2.8) {
+        const merlon = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.72, 1.45), stoneMat);
+        merlon.position.set(side * 5.4, 1.72, z);
+        merlon.castShadow = true;
+        worldGroup.add(merlon);
+      }
+
+      // Conical Gothic Watch Turrets flanking the bridge (just like the screenshot!)
+      for (const tz of [4, -14]) {
+        const turretGroup = new THREE.Group();
+        turretGroup.position.set(side * 6.5, -1.5, tz);
+        const towerBody = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.85, 8.2, 10), stoneMat);
+        towerBody.position.y = 3.2;
+        towerBody.castShadow = true;
+        turretGroup.add(towerBody);
+
+        const roof = new THREE.Mesh(
+          new THREE.ConeGeometry(1.85, 3.8, 10),
+          new THREE.MeshStandardMaterial({ color: 0x1c2129, roughness: 0.7, metalness: 0.25 })
+        );
+        roof.position.y = 9.1;
+        roof.castShadow = true;
+        turretGroup.add(roof);
+        worldGroup.add(turretGroup);
+      }
+
+      // Mossy shrub clusters along parapet corners
+      for (const mz of [15, 7, -3, -11]) {
+        const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 1), darkMossMat);
+        bush.scale.set(1.4, 0.75, 1.6);
+        bush.position.set(side * 4.45, 0.22, mz + (side > 0 ? 1.5 : 0));
+        worldGroup.add(bush);
+      }
+    }
+
+    // Central Reliquary Plinth (where the Dragon perches!)
+    const plinthBase = new THREE.Mesh(new THREE.BoxGeometry(6.8, 6.2, 6.8), stoneMat);
+    plinthBase.position.set(0, 2.6, -26.5);
+    plinthBase.castShadow = true;
+    plinthBase.receiveShadow = true;
+    worldGroup.add(plinthBase);
+
+    const plinthCap = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.75, 7.5), stoneMat);
+    plinthCap.position.set(0, 5.95, -26.5);
+    worldGroup.add(plinthCap);
+
+    // Towering Twin-Spire Gothic Cathedral looming behind the Dragon
+    function buildCathedral() {
+      const cath = new THREE.Group();
+      cath.position.set(0, 0, -44);
+
+      const nave = new THREE.Mesh(new THREE.BoxGeometry(22, 24, 14), stoneMat);
+      nave.position.y = 11;
+      cath.add(nave);
+
+      // Dark Gothic Arch Portal
+      const archHole = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.6, 3.6, 1.2, 16),
+        new THREE.MeshBasicMaterial({ color: 0x090b0f })
+      );
+      archHole.rotation.x = Math.PI / 2;
+      archHole.position.set(0, 9.5, 6.6);
+      cath.add(archHole);
+
+      // Twin Main Bell Towers + Tall Pointed Spires + Glowing Amber Gothic Windows
+      const winMat = new THREE.MeshBasicMaterial({ color: 0xd98a3c });
+      for (const sx of [-12.5, 12.5]) {
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(8.5, 34, 10), stoneMat);
+        tower.position.set(sx, 16, 1);
+        cath.add(tower);
+
+        const spire = new THREE.Mesh(
+          new THREE.ConeGeometry(5.6, 15, 8),
+          new THREE.MeshStandardMaterial({ color: 0x1a2028, roughness: 0.75 })
+        );
+        spire.position.set(sx, 40.5, 1);
+        cath.add(spire);
+
+        // Lancet illuminated windows
+        for (const wy of [14, 23]) {
+          const win = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 3.4), winMat);
+          win.position.set(sx, wy, 6.08);
+          cath.add(win);
+        }
+      }
+
+      // Distant background silhouettes for epic scale
+      for (const dx of [-26, 26]) {
+        const bgKeep = new THREE.Mesh(new THREE.BoxGeometry(10, 22, 10), stoneMat);
+        bgKeep.position.set(dx, 9, -8);
+        cath.add(bgKeep);
+        const bgSpire = new THREE.Mesh(new THREE.ConeGeometry(6, 12, 8), stoneMat);
+        bgSpire.position.set(dx, 26, -8);
+        cath.add(bgSpire);
+      }
+      worldGroup.add(cath);
+    }
+    buildCathedral();
+
+    // =========================================================================
+    // 5. COLOSSAL WINGED DRAGON BOSS ("VAELGOR") WITH FLAPPING WINGS & TRACKING EYES
+    // =========================================================================
+    const dragonGroup = new THREE.Group();
+    dragonGroup.position.set(0, 6.35, -26.2);
+    scene.add(dragonGroup);
+
+    const scaleMat = new THREE.MeshStandardMaterial({
+      color: 0x171416,
+      roughness: 0.52,
+      metalness: 0.38
+    });
+    const chestMat = new THREE.MeshStandardMaterial({
+      color: 0x2b1815,
+      emissive: 0x2a0802,
+      roughness: 0.6
+    });
+    const wingWebMat = new THREE.MeshStandardMaterial({
+      color: 0x241315,
+      emissive: 0x160505,
+      roughness: 0.68,
+      side: THREE.DoubleSide
+    });
+
+    // Muscular Torso & Chest
+    const dragonTorso = new THREE.Mesh(new THREE.CapsuleGeometry(1.55, 3.1, 8, 14), scaleMat);
+    dragonTorso.rotation.x = -0.28;
+    dragonTorso.position.set(0, 2.7, 0);
+    dragonTorso.castShadow = true;
+    dragonGroup.add(dragonTorso);
+
+    const chestPlate = new THREE.Mesh(new THREE.SphereGeometry(1.42, 12, 12), chestMat);
+    chestPlate.scale.set(0.92, 1.45, 0.65);
+    chestPlate.position.set(0, 2.95, 1.05);
+    dragonGroup.add(chestPlate);
+
+    // Gripping Hind Legs on Altar Edge
+    for (const side of [-1, 1]) {
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.62, 1.8, 6, 10), scaleMat);
+      thigh.position.set(side * 1.45, 1.35, 0.55);
+      thigh.rotation.z = side * -0.22;
+      thigh.rotation.x = 0.35;
+      dragonGroup.add(thigh);
+
+      const clawBase = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 1.35), scaleMat);
+      clawBase.position.set(side * 1.65, 0.18, 1.25);
+      dragonGroup.add(clawBase);
+    }
+
+    // Neck & Horned Head Pivot (tracks player!)
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 5.15, 0.65);
+    dragonGroup.add(headPivot);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.95, 2.2, 10), scaleMat);
+    neck.position.set(0, 0.65, 0.45);
+    neck.rotation.x = 0.45;
+    headPivot.add(neck);
+
+    const skull = new THREE.Group();
+    skull.position.set(0, 1.55, 1.15);
+    headPivot.add(skull);
+
+    const snout = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.95, 7), scaleMat);
+    snout.rotation.x = Math.PI * 0.56;
+    snout.position.z = 0.55;
+    skull.add(snout);
+
+    // Swept-back Dragon Horns
+    for (const side of [-1, 1]) {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 2.1, 6), scaleMat);
+      horn.position.set(side * 0.48, 0.55, -0.55);
+      horn.rotation.x = -0.88;
+      horn.rotation.z = side * -0.28;
+      skull.add(horn);
+
+      // Fiery Glowing Eyes!
+      const eye = new THREE.Mesh(
+        new THREE.SphereGeometry(0.13, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff5511 })
+      );
+      eye.position.set(side * 0.36, 0.16, 0.48);
+      skull.add(eye);
+    }
+
+    // Articulated Bat-Like Ribbed Wings (Left & Right Pivots)
+    const wings = [];
+    for (const side of [-1, 1]) {
+      const wingRoot = new THREE.Group();
+      wingRoot.position.set(side * 1.15, 4.35, -0.15);
+      dragonGroup.add(wingRoot);
+
+      // Upper Wing Arm Bone
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 4.6, 7), scaleMat);
+      arm.rotation.z = side * -1.05;
+      arm.position.set(side * 2.0, 1.1, 0);
+      wingRoot.add(arm);
+
+      // Outer Wing Forearm
+      const outerJoint = new THREE.Group();
+      outerJoint.position.set(side * 3.95, 2.2, 0);
+      wingRoot.add(outerJoint);
+
+      // 4 Finger Spines + Stretched Leathery Membrane Triangles
+      const fingerTips = [
+        new THREE.Vector3(side * 3.6, 2.5, -0.3),
+        new THREE.Vector3(side * 4.2, 0.2, -0.2),
+        new THREE.Vector3(side * 3.1, -2.6, -0.1),
+        new THREE.Vector3(side * 1.2, -3.9, 0.0)
+      ];
+      fingerTips.forEach((tip) => {
+        const len = tip.length();
+        const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, len, 5), scaleMat);
+        bone.position.copy(tip).multiplyScalar(0.5);
+        bone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tip.clone().normalize());
+        outerJoint.add(bone);
+      });
+
+      // Membrane Web Geometry spanning shoulder -> elbow -> finger tips
+      const webVerts = [];
+      const rootLocal = new THREE.Vector3(-side * 3.2, -2.4, 0);
+      for (let i = 0; i < fingerTips.length - 1; i++) {
+        const a = fingerTips[i], b = fingerTips[i + 1];
+        webVerts.push(0, 0, 0, a.x, a.y, a.z, b.x, b.y, b.z);
+        webVerts.push(0, 0, 0, b.x, b.y, b.z, rootLocal.x, rootLocal.y, rootLocal.z);
+      }
+      const webGeo = new THREE.BufferGeometry();
+      webGeo.setAttribute('position', new THREE.Float32BufferAttribute(webVerts, 3));
+      webGeo.computeVertexNormals();
+      const webMesh = new THREE.Mesh(webGeo, wingWebMat);
+      webMesh.castShadow = true;
+      outerJoint.add(webMesh);
+
+      wings.push({ side, wingRoot, outerJoint });
+    }
+
+    // Segmented Swaying Tail
+    const tailSegments = [];
+    let tailParent = dragonGroup;
+    for (let i = 0; i < 6; i++) {
+      const segPivot = new THREE.Group();
+      segPivot.position.set(0, i === 0 ? 1.1 : -0.85, i === 0 ? -0.9 : -0.35);
+      const r = 0.52 * (1 - i * 0.13);
+      const seg = new THREE.Mesh(new THREE.ConeGeometry(r, 1.15, 7), scaleMat);
+      seg.rotation.x = -2.4;
+      segPivot.add(seg);
+      tailParent.add(segPivot);
+      tailParent = segPivot;
+      tailSegments.push(segPivot);
+    }
+
+    // =========================================================================
+    // 6. PLAYABLE ARMORED SOULS KNIGHT + REAL-TIME WAVING CLOTH CAPE
+    // =========================================================================
+    const knight = new THREE.Group();
+    knight.position.set(0, 0, 14.5);
+    knight.rotation.y = Math.PI; // Facing North (-Z) toward the Dragon!
+    scene.add(knight);
+
+    const armorMat = new THREE.MeshStandardMaterial({
+      color: 0x6c737d,
+      metalness: 0.86,
+      roughness: 0.28
+    });
+    const darkTrimMat = new THREE.MeshStandardMaterial({
+      color: 0x262a33,
+      metalness: 0.65,
+      roughness: 0.45
+    });
+    const goldTrimMat = new THREE.MeshStandardMaterial({
+      color: 0xb99754,
+      metalness: 0.85,
+      roughness: 0.32
+    });
+
+    // Torso Cuirass & Faulds
+    const cuirass = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.78, 10), armorMat);
+    cuirass.position.y = 1.24;
+    cuirass.castShadow = true;
+    knight.add(cuirass);
+
+    // Helmet with Dark Visor Slit
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 12), armorMat);
+    helm.scale.set(0.92, 1.12, 1.02);
+    helm.position.y = 1.82;
+    helm.castShadow = true;
+    knight.add(helm);
+
+    // Layered Pauldrons (Shoulders)
+    for (const side of [-1, 1]) {
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), armorMat);
+      pauldron.scale.set(1.1, 0.85, 1.1);
+      pauldron.position.set(side * 0.37, 1.52, 0);
+      knight.add(pauldron);
+    }
+
+    // Articulated Legs
+    const leftLeg = new THREE.Group();
+    const rightLeg = new THREE.Group();
+    leftLeg.position.set(-0.15, 0.86, 0);
+    rightLeg.position.set(0.15, 0.86, 0);
+    for (const leg of [leftLeg, rightLeg]) {
+      const greave = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.66, 6, 8), armorMat);
+      greave.position.y = -0.43;
+      greave.castShadow = true;
+      leg.add(greave);
+      knight.add(leg);
+    }
+
+    // Left Arm + Medieval Heater Shield (Visible on left just like screenshot!)
+    const shieldArm = new THREE.Group();
+    shieldArm.position.set(-0.42, 1.44, 0.05);
+    knight.add(shieldArm);
+    const shieldMesh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.82, 0.56), darkTrimMat);
+    shieldMesh.position.set(-0.12, -0.22, 0.14);
+    shieldMesh.rotation.y = 0.28;
+    shieldMesh.rotation.x = 0.15;
+    shieldMesh.castShadow = true;
+    shieldArm.add(shieldMesh);
+    const shieldRim = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.86, 0.6), goldTrimMat);
+    shieldRim.scale.set(0.85, 1.02, 1.02);
+    shieldMesh.add(shieldRim);
+
+    // Right Arm + Rune Broadsword + Slash Trail Light
+    const swordArm = new THREE.Group();
+    swordArm.position.set(0.42, 1.45, 0.02);
+    knight.add(swordArm);
+
+    const blade = new THREE.Mesh(
+      new THREE.BoxGeometry(0.045, 1.18, 0.09),
+      new THREE.MeshStandardMaterial({ color: 0xd8e0ea, metalness: 0.95, roughness: 0.15 })
+    );
+    blade.position.set(0.06, -0.62, 0.36);
+    blade.rotation.x = 1.18;
+    blade.castShadow = true;
+    swordArm.add(blade);
+
+    const crossguard = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.08), goldTrimMat);
+    crossguard.position.set(0.06, -0.18, 0.12);
+    swordArm.add(crossguard);
+
+    const swordFlameLight = new THREE.PointLight(0xff7b29, 0, 6.5);
+    swordFlameLight.position.set(0.1, -0.8, 0.6);
+    swordArm.add(swordFlameLight);
+
+    // Flowing Dark-Navy Cloth Cape with Live Vertex Wind Physics!
+    const capeGeo = new THREE.PlaneGeometry(0.66, 1.28, 8, 14);
+    capeGeo.translate(0, -0.64, 0);
+    const capeBasePos = capeGeo.attributes.position.array.slice();
+    const capeMat = new THREE.MeshStandardMaterial({
+      color: 0x161d2b,
+      roughness: 0.88,
+      metalness: 0.08,
+      side: THREE.DoubleSide
+    });
+    const capeMesh = new THREE.Mesh(capeGeo, capeMat);
+    capeMesh.position.set(0, 1.54, -0.2); // Back of knight in local space (+Z is forward for knight? Wait: let's orient knight cleanly!)
+    capeMesh.castShadow = true;
+    knight.add(capeMesh);
+
+    // Note on knight local space: let +Z in local space be forward, so rotation.y = Math.PI faces -Z (toward dragon)!
+    // Put cape on -Z side of knight body so when knight faces -Z (rotation.y = PI), cape hangs toward +Z (toward camera)!
+    capeMesh.position.set(0, 1.54, -0.19);
+
+    // =========================================================================
+    // 7. ATMOSPHERIC RAIN STREAKS & FLOATING DRAGON EMBERS
+    // =========================================================================
+    const RAIN_COUNT = 900;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPos = new Float32Array(RAIN_COUNT * 3);
+    for (let i = 0; i < RAIN_COUNT; i++) {
+      rainPos[i * 3] = (Math.random() - 0.5) * 42;
+      rainPos[i * 3 + 1] = Math.random() * 26;
+      rainPos[i * 3 + 2] = -38 + Math.random() * 68;
+    }
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+    const rainPoints = new THREE.Points(
+      rainGeo,
+      new THREE.PointsMaterial({ color: 0x9cb2cc, size: 0.09, transparent: true, opacity: 0.42 })
+    );
+    scene.add(rainPoints);
+
+    const EMBER_COUNT = 120;
+    const emberGeo = new THREE.BufferGeometry();
+    const emberPos = new Float32Array(EMBER_COUNT * 3);
+    for (let i = 0; i < EMBER_COUNT; i++) {
+      emberPos[i * 3] = (Math.random() - 0.5) * 9;
+      emberPos[i * 3 + 1] = 5 + Math.random() * 10;
+      emberPos[i * 3 + 2] = -26 + (Math.random() - 0.5) * 8;
+    }
+    emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+    const emberPoints = new THREE.Points(
+      emberGeo,
+      new THREE.PointsMaterial({ color: 0xff6a1a, size: 0.16, transparent: true, opacity: 0.85 })
+    );
+    scene.add(emberPoints);
+
+    // Active Fireball Projectiles
+    const projectiles = [];
+
+    // =========================================================================
+    // 8. INPUT, CAMERA ORBIT & COMBAT STATE
+    // =========================================================================
+    const keys = {};
+    let camYaw = 0;          // 0 looks straight down -Z toward the Dragon!
+    let camPitch = 0.03;
+    let camDist = 4.65;
+    let isDragging = false;
+    let lastMouseX = 0, lastMouseY = 0;
+
+    let stamina = 100, mana = 84, hp = 92;
+    let bossHp = 100;
+    let souls = 1680;
+    let slashTimer = 0;
+    let walkCycle = 0;
+    let touchForward = false;
+
+    const stFill = document.getElementById('st-fill');
+    const mpFill = document.getElementById('mp-fill');
+    const hpFill = document.getElementById('hp-fill');
+    const bossHud = document.getElementById('boss-hud');
+    const bossFill = document.getElementById('boss-fill');
+    const bossDmgText = document.getElementById('boss-dmg-text');
+    const questText = document.getElementById('quest-text');
+    const soulsEl = document.getElementById('souls-count');
+
+    function triggerSlash() {
+      if (slashTimer > 0 || stamina < 14) return;
+      slashTimer = 0.42;
+      stamina = Math.max(0, stamina - 16);
+      swordFlameLight.intensity = 4.5;
+
+      // Hit check if close to the Reliquary Dragon
+      const distToBoss = knight.position.distanceTo(new THREE.Vector3(0, 0, -21));
+      if (distToBoss < 8.5 && bossHp > 0) {
+        const dmg = 148 + Math.floor(Math.random() * 45);
+        bossHp = Math.max(0, bossHp - 6.5);
+        souls += 40;
+        soulsEl.textContent = String(souls);
+        bossDmgText.textContent = `-${dmg}`;
+      }
+    }
+
+    function castDragonfire() {
+      if (mana < 18) return;
+      mana = Math.max(0, mana - 18);
+      document.getElementById('slot-fire').classList.add('active');
+      setTimeout(() => document.getElementById('slot-fire').classList.remove('active'), 320);
+
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.26, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xff7722 })
+      );
+      const light = new THREE.PointLight(0xff5500, 5, 12);
+      orb.add(light);
+      orb.position.copy(knight.position).add(new THREE.Vector3(0, 1.45, 0));
+      const dir = new THREE.Vector3(Math.sin(knight.rotation.y), 0.14, Math.cos(knight.rotation.y)).normalize();
+      scene.add(orb);
+      projectiles.push({ mesh: orb, vel: dir.multiplyScalar(24), life: 2.2 });
+    }
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'KeyF') castDragonfire();
+      if (e.code === 'KeyE' && hp < 100) {
+        hp = Math.min(100, hp + 25);
+        hpFill.style.width = hp + '%';
+      }
+      if (e.code === 'Space') triggerSlash();
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      if (e.button === 0) {
+        isDragging = true;
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+      }
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastMouseX;
+      const dy = e.clientY - lastMouseY;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+      camYaw -= dx * 0.0055;
+      camPitch = Math.max(-0.08, Math.min(0.58, camPitch + dy * 0.004));
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (isDragging && Math.hypot(e.clientX - lastMouseX, e.clientY - lastMouseY) < 3) {
+        triggerSlash();
+      }
+      isDragging = false;
+    });
+    window.addEventListener('wheel', (e) => {
+      camDist = Math.max(2.8, Math.min(8.2, camDist + e.deltaY * 0.003));
+    }, { passive: true });
+
+    // Mobile Touch Bindings
+    const btnFwd = document.getElementById('btn-forward');
+    btnFwd.addEventListener('touchstart', (e) => { e.preventDefault(); touchForward = true; });
+    btnFwd.addEventListener('touchend', () => { touchForward = false; });
+    document.getElementById('btn-slash').addEventListener('touchstart', (e) => { e.preventDefault(); triggerSlash(); });
+    document.getElementById('btn-fire').addEventListener('touchstart', (e) => { e.preventDefault(); castDragonfire(); });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 9. RADAR MINIMAP RENDERER
+    // =========================================================================
+    const radarCtx = document.getElementById('radar-canvas').getContext('2d');
+    function drawRadar(time) {
+      const w = 140, h = 140, cx = 70, cy = 70;
+      radarCtx.clearRect(0, 0, w, h);
+
+      // Subtle concentric rings
+      radarCtx.strokeStyle = 'rgba(180, 158, 112, 0.16)';
+      radarCtx.lineWidth = 1;
+      radarCtx.beginPath();
+      radarCtx.arc(cx, cy, 46, 0, Math.PI * 2);
+      radarCtx.stroke();
+
+      // Vision Cone pointing forward
+      radarCtx.save();
+      radarCtx.translate(cx, cy);
+      radarCtx.rotate(-camYaw);
+      const coneGrad = radarCtx.createRadialGradient(0, 0, 2, 0, 0, 56);
+      coneGrad.addColorStop(0, 'rgba(218, 192, 132, 0.36)');
+      coneGrad.addColorStop(1, 'rgba(218, 192, 132, 0.0)');
+      radarCtx.fillStyle = coneGrad;
+      radarCtx.beginPath();
+      radarCtx.moveTo(0, 0);
+      radarCtx.arc(0, 0, 56, -Math.PI * 0.67, -Math.PI * 0.33);
+      radarCtx.closePath();
+      radarCtx.fill();
+
+      // Bridge walls on radar
+      radarCtx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      radarCtx.strokeRect(-10, -54, 20, 96);
+
+      // Pulsing Red Boss Blip (Dragon position relative to Knight)
+      const relZ = (-26.2 - knight.position.z) * 1.35;
+      const relX = (0 - knight.position.x) * 1.35;
+      const pulse = 3.5 + Math.sin(time * 5) * 1.2;
+      radarCtx.fillStyle = '#ef4444';
+      radarCtx.beginPath();
+      radarCtx.arc(relX, relZ, pulse, 0, Math.PI * 2);
+      radarCtx.fill();
+      radarCtx.restore();
+
+      // Player gold arrow at center
+      radarCtx.fillStyle = '#f5d076';
+      radarCtx.beginPath();
+      radarCtx.moveTo(cx, cy - 6);
+      radarCtx.lineTo(cx - 4.5, cy + 5);
+      radarCtx.lineTo(cx, cy + 2.5);
+      radarCtx.lineTo(cx + 4.5, cy + 5);
+      radarCtx.closePath();
+      radarCtx.fill();
+
+      // Compass "N" marker
+      radarCtx.fillStyle = '#b9a67d';
+      radarCtx.font = '10px Georgia, serif';
+      radarCtx.fillText('N', cx + 52 * Math.sin(-camYaw + Math.PI * 0.48) - 4, cy - 52 * Math.cos(-camYaw + Math.PI * 0.48) + 3);
+    }
+
+    // =========================================================================
+    // 10. MAIN 60FPS ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let lightningCooldown = 4.5;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      // --- A. Knight Movement & Walk Cycle ---
+      let moveForward = (keys['KeyW'] || keys['ArrowUp'] || touchForward ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
+      let moveRight = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+
+      const sprinting = (keys['ShiftLeft'] || keys['ShiftRight']) && stamina > 5;
+      const speed = sprinting ? 6.4 : 3.6;
+
+      if (moveForward !== 0 || moveRight !== 0) {
+        const inputAngle = Math.atan2(moveRight, moveForward);
+        const targetYaw = Math.PI + camYaw - inputAngle;
+        let diff = targetYaw - knight.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        knight.rotation.y += diff * Math.min(1, dt * 11);
+
+        knight.position.x += Math.sin(knight.rotation.y) * speed * dt;
+        knight.position.z += Math.cos(knight.rotation.y) * speed * dt;
+        knight.position.x = Math.max(-3.9, Math.min(3.9, knight.position.x));
+        knight.position.z = Math.max(-19.5, Math.min(23.0, knight.position.z));
+
+        walkCycle += dt * (sprinting ? 12.5 : 8.2);
+        leftLeg.rotation.x = Math.sin(walkCycle) * 0.58;
+        rightLeg.rotation.x = -Math.sin(walkCycle) * 0.58;
+        shieldArm.rotation.x = -Math.sin(walkCycle) * 0.22;
+        if (slashTimer <= 0) swordArm.rotation.x = Math.sin(walkCycle) * 0.25;
+        if (sprinting) stamina = Math.max(0, stamina - 18 * dt);
+      } else {
+        leftLeg.rotation.x *= 0.85;
+        rightLeg.rotation.x *= 0.85;
+        if (slashTimer <= 0) swordArm.rotation.x *= 0.85;
+      }
+
+      if (!sprinting && slashTimer <= 0) stamina = Math.min(100, stamina + 16 * dt);
+      mana = Math.min(100, mana + 3.5 * dt);
+      stFill.style.width = stamina + '%';
+      mpFill.style.width = mana + '%';
+
+      // --- B. Sword Slash Combo Animation ---
+      if (slashTimer > 0) {
+        slashTimer -= dt;
+        const p = 1 - slashTimer / 0.42;
+        swordArm.rotation.x = -1.45 + Math.sin(p * Math.PI) * 2.35;
+        swordArm.rotation.z = -0.55 + p * 0.9;
+        swordFlameLight.intensity = Math.sin(p * Math.PI) * 5.2;
+      } else {
+        swordArm.rotation.z *= 0.85;
+        swordFlameLight.intensity = 0;
+      }
+
+      // --- C. Live Cloth Cape Vertex Wind + Stride Physics ---
+      const capePos = capeGeo.attributes.position.array;
+      const moveAmp = (moveForward !== 0 || moveRight !== 0) ? (sprinting ? 0.24 : 0.14) : 0.05;
+      for (let i = 0; i < capePos.length; i += 3) {
+        const bx = capeBasePos[i];
+        const by = capeBasePos[i + 1]; // 0 at shoulders down to -1.28 at hem
+        const weight = Math.min(1, Math.abs(by) / 1.28);
+        const wave = Math.sin(t * 4.5 + by * 3.8 + bx * 2.5) * 0.06 * weight;
+        capePos[i + 2] = capeBasePos[i + 2] - weight * (0.08 + moveAmp) + wave;
+        capePos[i] = bx + Math.cos(t * 3.1 + by * 2.2) * 0.025 * weight;
+      }
+      capeGeo.attributes.position.needsUpdate = true;
+      capeGeo.computeVertexNormals();
+
+      // --- D. Articulated Winged Dragon Breathing, Flapping & Player Eye-Lock ---
+      const distToAltar = Math.max(0, Math.round(knight.position.z - (-20)));
+      const bossAggro = knight.position.z < 4.5;
+      bossHud.classList.toggle('visible', bossAggro);
+      bossFill.style.width = bossHp + '%';
+      questText.textContent = bossAggro
+        ? (bossHp > 0 ? 'Defeat Vaelgor, Warden of the Reliquary' : 'Reliquary Cleansed — Victory Achieved')
+        : `Reach the Reliquary (${distToAltar}m)`;
+
+      const flapSpeed = bossAggro ? 2.5 : 1.45;
+      const flapAmp = bossAggro ? 0.38 : 0.22;
+      wings.forEach(({ side, wingRoot, outerJoint }) => {
+        wingRoot.rotation.z = side * (0.12 + Math.sin(t * flapSpeed) * flapAmp);
+        wingRoot.rotation.y = side * (-0.18 + Math.cos(t * flapSpeed) * 0.14);
+        outerJoint.rotation.z = side * (-0.15 + Math.sin(t * flapSpeed - 0.85) * (flapAmp * 1.15));
+      });
+
+      dragonTorso.position.y = 2.7 + Math.sin(t * flapSpeed) * 0.12;
+      // Head locks onto the Knight!
+      const dxK = knight.position.x - dragonGroup.position.x;
+      const dzK = knight.position.z - dragonGroup.position.z;
+      headPivot.rotation.y = Math.max(-0.55, Math.min(0.55, Math.atan2(dxK, dzK) * 0.65));
+      headPivot.rotation.x = 0.16 + Math.sin(t * 1.9) * 0.06;
+
+      tailSegments.forEach((seg, idx) => {
+        seg.rotation.z = Math.sin(t * 1.8 - idx * 0.55) * 0.14;
+      });
+
+      altarGlow.intensity = (bossAggro ? 4.2 : 2.6) + Math.sin(t * 6.3) * 0.45;
+
+      // --- E. Fireball Projectiles ---
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.life -= dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        if (p.mesh.position.distanceTo(new THREE.Vector3(0, 9.2, -25.5)) < 4.2 && bossHp > 0) {
+          bossHp = Math.max(0, bossHp - 9.5);
+          souls += 65;
+          soulsEl.textContent = String(souls);
+          bossDmgText.textContent = `-240 🔥`;
+          p.life = 0;
+        }
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          projectiles.splice(i, 1);
+        }
+      }
+
+      // --- F. Rain Fall, Rising Embers & Storm Lightning ---
+      const rp = rainGeo.attributes.position.array;
+      for (let i = 1; i < rp.length; i += 3) {
+        rp[i] -= 26 * dt;
+        if (rp[i] < 0) rp[i] = 26;
+      }
+      rainGeo.attributes.position.needsUpdate = true;
+
+      const ep = emberGeo.attributes.position.array;
+      for (let i = 0; i < ep.length; i += 3) {
+        ep[i + 1] += 1.8 * dt;
+        ep[i] += Math.sin(t * 2 + i) * 0.015;
+        if (ep[i + 1] > 16) ep[i + 1] = 5.2;
+      }
+      emberGeo.attributes.position.needsUpdate = true;
+
+      lightningCooldown -= dt;
+      if (lightningCooldown <= 0) {
+        moonDir.intensity = 5.2;
+        setTimeout(() => { moonDir.intensity = 1.9; }, 95);
+        lightningCooldown = 6 + Math.random() * 7;
+      }
+
+      // --- G. Souls Over-the-Shoulder Camera ---
+      const shoulderRight = -0.36; // Places Knight slightly right-of-center like Greymourn!
+      const bob = (moveForward !== 0 || moveRight !== 0) ? Math.sin(walkCycle * 2) * 0.035 : 0;
+      const targetLook = new THREE.Vector3(
+        knight.position.x - Math.sin(camYaw) * 2.8 - Math.cos(camYaw) * 0.18,
+        knight.position.y + 1.86 + bob,
+        knight.position.z - Math.cos(camYaw) * 2.8 + Math.sin(camYaw) * 0.18
+      );
+      const camX = knight.position.x + Math.sin(camYaw) * camDist - Math.cos(camYaw) * shoulderRight;
+      const camZ = knight.position.z + Math.cos(camYaw) * camDist + Math.sin(camYaw) * shoulderRight;
+      const camY = knight.position.y + 1.62 + Math.sin(camPitch) * camDist;
+
+      camera.position.lerp(new THREE.Vector3(camX, Math.max(0.75, camY), camZ), Math.min(1, dt * 10));
+      camera.lookAt(targetLook);
+
+      drawRadar(t);
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
