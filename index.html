@@ -3,24 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cinematic Web — Open-Source 3D WebGL Scenes & Playable Landing Pages</title>
-  <meta name="description" content="Production-grade Three.js, WebGL shaders, and playable 3D web worlds. 100% free & MIT open-source by @CodingWeb3." />
+  <title>Cinematic Web — Open-Source 3D WebGL Scenes & Playable Worlds</title>
+  <meta name="description" content="Production-grade Three.js, procedural WebGL shaders, and playable 3D web worlds. 100% free & MIT open-source by @CodingWeb3." />
   <meta property="og:title" content="Cinematic Web — Open-Source Playable 3D WebGL Scenes" />
-  <meta property="og:description" content="Play Greymourn (Dark-Fantasy Gothic Dragon Bridge in pure Three.js) right in your browser. 100% MIT Open Source." />
+  <meta property="og:description" content="Explore Northlight (Procedural Arctic Aurora & Ocean Reflections) and Greymourn (Dark-Fantasy Gothic Dragon Bridge) in pure Three.js. 100% MIT Open Source." />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       min-height: 100vh;
-      background: radial-gradient(circle at 50% 15%, #1d2432 0%, #0b0e14 70%);
+      background: radial-gradient(circle at 50% 10%, #16283c 0%, #090d14 72%);
       color: #e6edf3;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      padding: 32px 20px;
+      padding: 48px 20px 64px;
     }
-    .wrap { max-width: 880px; width: 100%; }
+    .wrap { max-width: 960px; width: 100%; }
     .badge {
       display: inline-block;
       padding: 5px 12px;
@@ -28,69 +27,106 @@
       font-size: 12px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      background: rgba(245, 158, 11, 0.14);
-      border: 1px solid rgba(245, 158, 11, 0.4);
-      color: #fbbf24;
+      background: rgba(45, 212, 191, 0.14);
+      border: 1px solid rgba(45, 212, 191, 0.42);
+      color: #5eead4;
       margin-bottom: 16px;
     }
-    h1 { font-size: clamp(28px, 5vw, 46px); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 12px; }
-    p.lead { color: #9ca3af; font-size: 16px; line-height: 1.6; max-width: 680px; margin-bottom: 32px; }
+    h1 { font-size: clamp(30px, 5vw, 48px); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 12px; }
+    p.lead { color: #94a3b8; font-size: 16px; line-height: 1.65; max-width: 720px; margin-bottom: 36px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 22px; }
+    @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
     .card {
-      background: linear-gradient(145deg, rgba(24, 30, 42, 0.92), rgba(12, 15, 22, 0.96));
+      background: linear-gradient(155deg, rgba(20, 30, 46, 0.92), rgba(10, 14, 22, 0.97));
       border: 1px solid rgba(148, 163, 184, 0.2);
-      border-radius: 16px;
-      padding: 28px;
+      border-radius: 18px;
+      padding: 26px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      justify-content: space-between;
+      gap: 16px;
       box-shadow: 0 24px 60px rgba(0,0,0,0.55);
     }
-    .card-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-    .scene-tag { font-size: 12px; color: #94a3b8; font-family: ui-monospace, monospace; }
-    .card h2 { font-size: 24px; color: #f8fafc; font-family: Georgia, "Times New Roman", serif; letter-spacing: 0.02em; }
-    .card p { color: #cbd5e1; font-size: 14px; line-height: 1.65; }
-    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .card-aurora { border-color: rgba(94, 234, 212, 0.34); }
+    .card-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .scene-tag { font-size: 11.5px; color: #94a3b8; font-family: ui-monospace, monospace; }
+    .tag-new { color: #5eead4; font-weight: 700; }
+    .card h2 { font-size: 22px; color: #f8fafc; letter-spacing: 0.01em; margin-top: 6px; }
+    .card p { color: #cbd5e1; font-size: 14px; line-height: 1.65; margin-top: 8px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
     .chip {
-      font-size: 12px; padding: 4px 10px; border-radius: 6px;
+      font-size: 11.5px; padding: 4px 10px; border-radius: 6px;
       background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #cbd5e1;
     }
-    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
-    .btn-primary {
-      text-decoration: none; padding: 12px 22px; border-radius: 10px; font-weight: 700; font-size: 14px;
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+    .btn-aurora {
+      text-decoration: none; padding: 11px 20px; border-radius: 10px; font-weight: 700; font-size: 13.5px;
+      background: linear-gradient(135deg, #2dd4bf, #0ea5e9); color: #06101a;
+      box-shadow: 0 8px 24px rgba(45, 212, 191, 0.28);
+    }
+    .btn-amber {
+      text-decoration: none; padding: 11px 20px; border-radius: 10px; font-weight: 700; font-size: 13.5px;
       background: linear-gradient(135deg, #f59e0b, #d97706); color: #0b0e14;
-      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.3);
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.28);
     }
     .btn-secondary {
-      text-decoration: none; padding: 12px 20px; border-radius: 10px; font-weight: 600; font-size: 14px;
+      text-decoration: none; padding: 11px 18px; border-radius: 10px; font-weight: 600; font-size: 13.5px;
       background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16); color: #f1f5f9;
     }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <span class="badge">⚡ 100% Free & MIT Open-Source</span>
+    <span class="badge">⚡ 100% Free & MIT Open-Source · Zero Blender · Zero Build</span>
     <h1>Cinematic Web</h1>
     <p class="lead">
-      Production-grade Three.js, procedural WebGL shaders, and playable 3D web experiences — built from scratch with zero paywalls.
+      Production-grade Three.js worlds, procedural GLSL shaders, and interactive 3D landing scenes — crafted in pure browser code with zero external models or paywalls.
     </p>
-    <div class="card">
-      <div class="card-top">
-        <span class="scene-tag">SCENE 01 // DARK FANTASY WEBGL</span>
-        <span class="scene-tag">60 FPS · ZERO BUILD · THREE.JS</span>
+
+    <div class="grid">
+      <div class="card card-aurora">
+        <div>
+          <div class="card-top">
+            <span class="scene-tag tag-new">✦ NEW // SCENE 02 · ARCTIC SHADER</span>
+            <span class="scene-tag">PURE GLSL · 60 FPS</span>
+          </div>
+          <h2>Northlight — The Arctic Thawhouse</h2>
+          <p>
+            Multi-curtain volumetric Aurora Borealis reflected in real time across a custom GLSL Arctic ocean: glowing Nordic timber cabin with rising chimney smoke, string lights, bobbing green beacon buoy, rocking fishing trawler, crescent moon path, and soaring seagulls.
+          </p>
+          <div class="chips">
+            <span class="chip">GLSL Aurora Curtains</span>
+            <span class="chip">Anisotropic Water Reflections</span>
+            <span class="chip">Camera Presets + WASD</span>
+            <span class="chip">Procedural Web Audio</span>
+          </div>
+        </div>
+        <div class="actions">
+          <a class="btn-aurora" href="./aurora/">▶ Launch Northlight 3D</a>
+          <a class="btn-secondary" href="https://github.com/superjiangs/cinematic-web/tree/main/aurora" target="_blank" rel="noopener">★ Source</a>
+        </div>
       </div>
-      <h2>Greymourn — Warden of the Reliquary</h2>
-      <p>
-        Playable third-person gothic castle bridge in storm & rain: procedural wet-cobblestone puddle reflections, articulated winged dragon with player-tracking fiery eyes, waving knight cloth cape physics, sword slash & dragonfire combat, and full Souls-style HUD.
-      </p>
-      <div class="chips">
-        <span class="chip">Three.js r160</span>
-        <span class="chip">Wet-Stone Specular Map</span>
-        <span class="chip">Articulated Dragon Rig</span>
-        <span class="chip">WASD + Touch Controls</span>
-      </div>
-      <div class="actions">
-        <a class="btn-primary" href="./greymourn/">▶ Launch Playable 3D Demo</a>
-        <a class="btn-secondary" href="https://github.com/superjiangs/cinematic-web" target="_blank" rel="noopener">★ View Source on GitHub</a>
+
+      <div class="card">
+        <div>
+          <div class="card-top">
+            <span class="scene-tag">SCENE 01 // DARK FANTASY WEBGL</span>
+            <span class="scene-tag">PLAYABLE · THREE.JS</span>
+          </div>
+          <h2>Greymourn — Warden of the Reliquary</h2>
+          <p>
+            Playable third-person gothic castle bridge in storm & rain: procedural wet-cobblestone puddle reflections, articulated winged dragon with player-tracking fiery eyes, waving knight cloth cape physics, sword slash & dragonfire combat, and Souls-style HUD.
+          </p>
+          <div class="chips">
+            <span class="chip">Wet-Stone Specular Map</span>
+            <span class="chip">Articulated Dragon Rig</span>
+            <span class="chip">WASD + Touch Combat</span>
+          </div>
+        </div>
+        <div class="actions">
+          <a class="btn-amber" href="./greymourn/">▶ Launch Greymourn 3D</a>
+          <a class="btn-secondary" href="https://github.com/superjiangs/cinematic-web/tree/main/greymourn" target="_blank" rel="noopener">★ Source</a>
+        </div>
       </div>
     </div>
   </div>
