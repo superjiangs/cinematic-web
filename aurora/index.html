@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Northlight — Procedural Arctic Aurora & Thawhouse in Pure Three.js | Cinematic Web</title>
+  <meta name="description" content="Zero Blender, zero external textures — real-time WebGL Aurora Borealis, reflective Arctic ocean, smoking Nordic cabin, bobbing buoy, light-boat, and flapping seagulls in pure Three.js. MIT Open-Source by @CodingWeb3." />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #070e1a;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      color: #e2e8f0;
+    }
+    #canvas-wrap { position: fixed; inset: 0; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    .vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 4;
+      background: radial-gradient(ellipse at 50% 50%, transparent 62%, rgba(3, 7, 15, 0.54) 100%);
+    }
+
+    .brand-tl {
+      position: fixed; top: 20px; left: 24px; z-index: 10;
+      display: flex; align-items: center; gap: 8px;
+      font-size: 11.5px; font-weight: 600; letter-spacing: 0.22em;
+      color: rgba(226, 244, 255, 0.82);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+      pointer-events: none;
+    }
+    .brand-star { color: #34f5b5; font-size: 11px; }
+
+    .nav-tr {
+      position: fixed; top: 18px; right: 22px; z-index: 10;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .nav-link {
+      text-decoration: none;
+      font-size: 12px; font-weight: 500;
+      color: rgba(226, 232, 240, 0.9);
+      padding: 7px 13px; border-radius: 999px;
+      background: rgba(8, 16, 28, 0.56);
+      border: 1px solid rgba(148, 189, 225, 0.24);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      transition: all 0.2s ease;
+    }
+    .nav-link:hover {
+      background: rgba(18, 32, 52, 0.82);
+      border-color: rgba(52, 245, 181, 0.55);
+      color: #ffffff;
+    }
+
+    .dock-wrap {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      z-index: 10; display: flex; align-items: center; gap: 6px;
+      padding: 5px 9px; border-radius: 999px;
+      background: rgba(8, 16, 28, 0.64);
+      border: 1px solid rgba(148, 195, 230, 0.22);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+    }
+    .dock-btn {
+      appearance: none; border: none; outline: none; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 13px; border-radius: 999px;
+      background: transparent;
+      color: rgba(226, 240, 252, 0.88);
+      font-size: 12px; font-weight: 500;
+      transition: background 0.18s ease, color 0.18s ease;
+      white-space: nowrap;
+    }
+    .dock-btn:hover { background: rgba(255, 255, 255, 0.1); color: #ffffff; }
+    .dock-btn.active {
+      background: rgba(45, 212, 191, 0.16);
+      color: #6ee7b7;
+      box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.36);
+    }
+    .dock-sep { width: 1px; height: 15px; background: rgba(148, 184, 218, 0.22); }
+    .hint-toast {
+      position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%);
+      z-index: 9; font-size: 11.5px; color: rgba(203, 225, 245, 0.72);
+      letter-spacing: 0.03em; pointer-events: none;
+      transition: opacity 0.6s ease;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.85);
+    }
+    @media (max-width: 640px) {
+      .hint-toast { display: none; }
+      .dock-btn { padding: 6px 10px; font-size: 11px; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div class="vignette"></div>
+
+  <div class="brand-tl">
+    <span class="brand-star">✦</span>
+    <span>NORTHLIGHT</span>
+  </div>
+
+  <div class="nav-tr">
+    <a class="nav-link" href="../">← All Scenes</a>
+    <a class="nav-link" href="https://github.com/superjiangs/cinematic-web" target="_blank" rel="noopener">★ Free MIT Source</a>
+  </div>
+
+  <div id="hint-toast" class="hint-toast">Drag to orbit · Scroll to zoom · WASD free flight · Switch camera & aurora below</div>
+
+  <div class="dock-wrap">
+    <button id="btn-cam" class="dock-btn active" title="Switch camera view">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+      <span id="cam-label">Free flight</span>
+    </button>
+    <div class="dock-sep"></div>
+    <button id="btn-storm" class="dock-btn active" title="Cycle Aurora Borealis storm">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c3-4 6-4 9 0s6 4 11-2"/><path d="M2 17c3-4 6-4 9 0s6 4 11-2"/><path d="M2 7c3-4 6-4 9 0s6 4 11-2"/></svg>
+      <span id="storm-label">Aurora storm</span>
+    </button>
+    <div class="dock-sep"></div>
+    <button id="btn-snow" class="dock-btn active" title="Toggle snowfall">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/><line x1="19.07" y1="4.93" x2="4.93" y2="19.07"/></svg>
+    </button>
+    <button id="btn-sound" class="dock-btn" title="Toggle procedural ocean & hearth audio">
+      <span id="sound-icon" style="display:inline-flex;align-items:center;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg></span>
+    </button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    // =========================================================================
+    // 1. RENDERER, SCENE, CAMERA & RESTRAINED CINEMATIC BLOOM
+    // =========================================================================
+    const wrap = document.getElementById('canvas-wrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.90;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x11253d, 0.0052);
+
+    // Wide cinematic lens framing left buoy, snowy island cabin, crescent moon & right trawler!
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.25, 650);
+    camera.position.set(0.2, 3.85, 31.2);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.045;
+    controls.maxPolarAngle = Math.PI * 0.493;
+    controls.minDistance = 7;
+    controls.maxDistance = 85;
+    controls.target.set(0.5, 3.55, -2.0);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    // High threshold so only actual light bulbs, moon crescent & hottest aurora cores bloom subtly!
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.24,
+      0.48,
+      0.92
+    );
+    composer.addPass(bloomPass);
+
+    // Soft circular particle texture helper (for round snowflakes & smoke puffs!)
+    function makeSoftCircleTexture() {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const g = c.getContext('2d');
+      const grd = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+      grd.addColorStop(0, 'rgba(255,255,255,1)');
+      grd.addColorStop(0.45, 'rgba(235,248,255,0.55)');
+      grd.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    }
+    const softDotTex = makeSoftCircleTexture();
+
+    // =========================================================================
+    // 2. SHARED GLSL NOISE & VIVID AURORA PALETTES
+    // =========================================================================
+    const GLSL_NOISE = `
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
+        for (int i = 0; i < 5; i++) {
+          v += a * vnoise(p);
+          p = rot * p * 2.03 + vec2(17.1, 31.7);
+          a *= 0.5;
+        }
+        return v;
+      }
+    `;
+
+    const AURORA_MODES = [
+      {
+        name: 'Aurora storm',
+        cGreen: new THREE.Color(0x0ff59e),
+        cCyan: new THREE.Color(0x14d9e8),
+        cViolet: new THREE.Color(0x9d4edd),
+        intensity: 1.32
+      },
+      {
+        name: 'Emerald calm',
+        cGreen: new THREE.Color(0x10e892),
+        cCyan: new THREE.Color(0x2dd4bf),
+        cViolet: new THREE.Color(0x6366f1),
+        intensity: 1.05
+      },
+      {
+        name: 'Crimson flare',
+        cGreen: new THREE.Color(0x34f598),
+        cCyan: new THREE.Color(0xd946ef),
+        cViolet: new THREE.Color(0xf43f5e),
+        intensity: 1.42
+      }
+    ];
+    let auroraModeIdx = 0;
+
+    const sharedUniforms = {
+      uTime: { value: 0 },
+      uAuroraGreen: { value: AURORA_MODES[0].cGreen.clone() },
+      uAuroraCyan: { value: AURORA_MODES[0].cCyan.clone() },
+      uAuroraViolet: { value: AURORA_MODES[0].cViolet.clone() },
+      uAuroraIntensity: { value: AURORA_MODES[0].intensity },
+      // Clear crescent moon perched above the island's right harbor lamp!
+      uMoonDir: { value: new THREE.Vector3(0.155, 0.142, -0.977).normalize() },
+      uCabinLightPos: { value: new THREE.Vector3(-0.6, 2.2, 2.2) },
+      uBuoyLightPos: { value: new THREE.Vector3(-5.6, 2.7, 15.2) },
+      uBoatLightPos: { value: new THREE.Vector3(13.8, 3.0, 1.6) }
+    };
+
+    // =========================================================================
+    // 3. DEEP ARCTIC NIGHT SKY + CRISP CRESCENT MOON + MULTI-CURTAIN 3D AURORA
+    // =========================================================================
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uTime: sharedUniforms.uTime,
+        uAuroraGreen: sharedUniforms.uAuroraGreen,
+        uAuroraCyan: sharedUniforms.uAuroraCyan,
+        uAuroraViolet: sharedUniforms.uAuroraViolet,
+        uAuroraIntensity: sharedUniforms.uAuroraIntensity,
+        uMoonDir: sharedUniforms.uMoonDir
+      },
+      vertexShader: `
+        varying vec3 vWorldDir;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldDir = normalize(wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        ${GLSL_NOISE}
+        uniform float uTime;
+        uniform vec3 uAuroraGreen;
+        uniform vec3 uAuroraCyan;
+        uniform vec3 uAuroraViolet;
+        uniform float uAuroraIntensity;
+        uniform vec3 uMoonDir;
+        varying vec3 vWorldDir;
+
+        void main() {
+          vec3 d = normalize(vWorldDir);
+          float y = clamp(d.y, -0.05, 1.0);
+
+          // Rich deep Arctic indigo sky so diagonal emerald & violet aurora ribbons POP!
+          vec3 horizon = vec3(0.06, 0.14, 0.24);
+          vec3 midSky  = vec3(0.035, 0.075, 0.17);
+          vec3 zenith  = vec3(0.02, 0.035, 0.095);
+          vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.24, y));
+          col = mix(col, zenith, smoothstep(0.24, 0.72, y));
+
+          // Pinpoint Arctic stars
+          vec2 starUv = d.xz / (y + 0.35) * 52.0;
+          float st = hash21(floor(starUv));
+          if (st > 0.990 && y > 0.04) {
+            vec2 gv = fract(starUv) - 0.5;
+            float twinkle = 0.6 + 0.4 * sin(uTime * 2.8 + st * 95.0);
+            col += vec3(0.86, 0.94, 1.0) * smoothstep(0.20, 0.02, length(gv)) * twinkle * smoothstep(0.04, 0.22, y);
+          }
+
+          // Sweeping diagonal aurora ribbons with distinct dark starry sky gaps!
+          if (y > 0.005) {
+            float sx = d.x / max(abs(d.z), 0.25);
+            float arch1 = 0.21 + 0.11 * sx + 0.055 * sin(sx * 2.6 + uTime * 0.16);
+            float dist1 = y - arch1;
+            float band1 = smoothstep(-0.045, 0.012, dist1) * exp(-max(dist1, 0.0) * 9.5);
+            float rays1 = 0.35 + 0.65 * pow(vnoise(vec2(sx * 40.0 + uTime * 0.24, y * 5.0 - uTime * 0.3)), 1.45);
+
+            float arch2 = 0.09 + 0.08 * sx + 0.04 * cos(sx * 3.4 - uTime * 0.13 + 1.2);
+            float dist2 = y - arch2;
+            float band2 = smoothstep(-0.04, 0.010, dist2) * exp(-max(dist2, 0.0) * 11.5);
+            float rays2 = 0.38 + 0.62 * pow(vnoise(vec2(sx * 52.0 - uTime * 0.19, y * 5.5)), 1.35);
+
+            vec3 c1 = mix(uAuroraViolet * 1.15, uAuroraGreen * 1.15, smoothstep(-0.03, 0.02, dist1));
+            c1 = mix(c1, uAuroraCyan, smoothstep(0.03, 0.09, dist1));
+            c1 = mix(c1, uAuroraViolet * 1.3, smoothstep(0.08, 0.18, dist1));
+
+            vec3 c2 = mix(uAuroraGreen * 1.15, uAuroraViolet * 1.25, smoothstep(0.01, 0.11, dist2));
+
+            vec3 auroraSky = (c1 * band1 * rays1 * 0.85 + c2 * band2 * rays2 * 0.65) * uAuroraIntensity;
+            col += auroraSky;
+
+            // Subtle cloud wisps
+            vec2 cUv = vec2(sx * 1.9 + uTime * 0.014, y * 3.8);
+            float cl = fbm(cUv * 2.2);
+            float clMask = smoothstep(0.58, 0.85, cl) * smoothstep(0.03, 0.15, y) * smoothstep(0.48, 0.18, y);
+            col = mix(col, vec3(0.09, 0.15, 0.25) + auroraSky * 0.32, clMask * 0.42);
+          }
+
+          // Razor-sharp Crescent Moon (with clean dark inner shadow bite!)
+          vec3 mDir = normalize(uMoonDir);
+          float moonDot = dot(d, mDir);
+          float moonAng = acos(clamp(moonDot, -1.0, 1.0));
+          float mRad = 0.0155;
+          if (moonAng < mRad * 2.5) {
+            vec3 mRight = normalize(cross(vec3(0.0, 1.0, 0.0), mDir));
+            vec3 mUp = cross(mDir, mRight);
+            vec2 mp = vec2(dot(d, mRight), dot(d, mUp)) / mRad;
+            float outer = smoothstep(1.03, 0.94, length(mp));
+            float innerCut = smoothstep(0.96, 0.84, length(mp - vec2(-0.44, 0.15)));
+            float crescent = clamp(outer - innerCut, 0.0, 1.0);
+            col = mix(col, vec3(1.08, 1.05, 0.96), crescent);
+          }
+          // Soft subtle atmospheric moon glow (no blowout!)
+          col += vec3(0.32, 0.45, 0.55) * pow(max(moonDot, 0.0), 320.0) * 0.24;
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(280, 48, 32), skyMat));
+
+    // Foreground 3D Curved Dancing Aurora Curtains (fog: false so vivid green & purple shine!)
+    const auroraGroup = new THREE.Group();
+    scene.add(auroraGroup);
+
+    const ribbonMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: sharedUniforms.uTime,
+        uAuroraGreen: sharedUniforms.uAuroraGreen,
+        uAuroraCyan: sharedUniforms.uAuroraCyan,
+        uAuroraViolet: sharedUniforms.uAuroraViolet,
+        uAuroraIntensity: sharedUniforms.uAuroraIntensity
+      },
+      vertexShader: `
+        ${GLSL_NOISE}
+        uniform float uTime;
+        attribute float aSeed;
+        varying vec2 vUv;
+        varying float vSeed;
+        void main() {
+          vUv = uv;
+          vSeed = aSeed;
+          vec3 p = position;
+          // Sweeping S-curve across the Arctic sky
+          float curveZ = sin(uv.x * 6.2831 * 1.15 + uTime * 0.22 + aSeed * 4.0) * 9.5
+                       + cos(uv.x * 11.0 - uTime * 0.18 + aSeed * 2.1) * 4.2;
+          p.z += curveZ;
+          p.y += sin(uv.x * 5.2 + aSeed * 3.0) * 2.8;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        ${GLSL_NOISE}
+        uniform float uTime;
+        uniform vec3 uAuroraGreen;
+        uniform vec3 uAuroraCyan;
+        uniform vec3 uAuroraViolet;
+        uniform float uAuroraIntensity;
+        varying vec2 vUv;
+        varying float vSeed;
+
+        void main() {
+          // Crisp vertical curtain rays like real polar photography!
+          float r1 = vnoise(vec2(vUv.x * 58.0 + uTime * 0.26 + vSeed * 13.0, vUv.y * 1.8 - uTime * 0.32));
+          float r2 = vnoise(vec2(vUv.x * 118.0 - uTime * 0.18 + vSeed * 7.0, vUv.y * 2.6));
+          float rays = pow(r1 * 0.62 + r2 * 0.38, 1.35);
+
+          // Intense bright lower emerald fringe + violet magenta upper/lower corona
+          float bottomEdge = smoothstep(0.0, 0.09, vUv.y) * exp(-max(vUv.y - 0.08, 0.0) * 3.8);
+          float hFade = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
+
+          vec3 col = mix(uAuroraViolet * 1.15, uAuroraGreen * 1.22, smoothstep(0.02, 0.11, vUv.y));
+          col = mix(col, uAuroraCyan, smoothstep(0.12, 0.28, vUv.y));
+          col = mix(col, uAuroraViolet * 1.35, smoothstep(0.24, 0.62, vUv.y));
+
+          float alpha = rays * bottomEdge * hFade * 0.56 * uAuroraIntensity;
+          gl_FragColor = vec4(col * alpha, alpha);
+        }
+      `
+    });
+
+    const curtains = [
+      { z: -64, y: 17.5, w: 155, h: 26, rotY: 0.12, rotZ: 0.10, seed: 1.2 },
+      { z: -84, y: 24.5, w: 185, h: 32, rotY: -0.10, rotZ: 0.08, seed: 2.8 },
+      { z: -52, y: 12.5, w: 135, h: 20, rotY: -0.05, rotZ: 0.07, seed: 4.5 }
+    ];
+    for (const rc of curtains) {
+      const geo = new THREE.PlaneGeometry(rc.w, rc.h, 110, 18);
+      geo.setAttribute('aSeed', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(rc.seed), 1));
+      const m = new THREE.Mesh(geo, ribbonMat);
+      m.position.set(0, rc.y, rc.z);
+      m.rotation.y = rc.rotY;
+      m.rotation.z = rc.rotZ;
+      auroraGroup.add(m);
+    }
+
+    // =========================================================================
+    // 4. LIGHTING (Camera-Side Polar Aurora Bounce + Rim Moon + Cozy Hearth)
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight(0x7be8ff, 0x1c3a5e, 1.05);
+    scene.add(hemiLight);
+
+    // Front-side polar aurora sky bounce so snow island, roof snow & icebergs glow crisp glacial blue-white!
+    const polarFrontFill = new THREE.DirectionalLight(0x9ce2ff, 1.28);
+    polarFrontFill.position.set(-14, 24, 38);
+    scene.add(polarFrontFill);
+
+    const moonDirLight = new THREE.DirectionalLight(0xb8dcff, 0.85);
+    moonDirLight.position.set(18, 22, 16);
+    moonDirLight.castShadow = true;
+    moonDirLight.shadow.mapSize.set(1024, 1024);
+    moonDirLight.shadow.camera.near = 8;
+    moonDirLight.shadow.camera.far = 120;
+    moonDirLight.shadow.camera.left = -22;
+    moonDirLight.shadow.camera.right = 22;
+    moonDirLight.shadow.camera.top = 18;
+    moonDirLight.shadow.camera.bottom = -10;
+    scene.add(moonDirLight);
+
+    // =========================================================================
+    // 5. CUSTOM GLSL ARCTIC OCEAN (Balanced Crisp Aurora + Moon + Cabin Reflections!)
+    // =========================================================================
+    function sampleWaveJS(x, z, t) {
+      const w1 = Math.sin(x * 0.30 + t * 1.25) * 0.12;
+      const w2 = Math.cos(z * 0.36 - t * 1.05 + x * 0.12) * 0.095;
+      const w3 = Math.sin((x * 0.65 - z * 0.50) + t * 1.85) * 0.045;
+      const y = w1 + w2 + w3;
+      const dwdx = 0.30 * Math.cos(x * 0.30 + t * 1.25) * 0.12
+                 - 0.12 * Math.sin(z * 0.36 - t * 1.05 + x * 0.12) * 0.095
+                 + 0.65 * Math.cos((x * 0.65 - z * 0.50) + t * 1.85) * 0.045;
+      const dwdz = -0.36 * Math.sin(z * 0.36 - t * 1.05 + x * 0.12) * 0.095
+                 - 0.50 * Math.cos((x * 0.65 - z * 0.50) + t * 1.85) * 0.045;
+      return { y, pitch: dwdz, roll: -dwdx };
+    }
+
+    const waterGeo = new THREE.PlaneGeometry(420, 420, 220, 220);
+    waterGeo.rotateX(-Math.PI / 2);
+
+    const waterMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: sharedUniforms.uTime,
+        uAuroraGreen: sharedUniforms.uAuroraGreen,
+        uAuroraCyan: sharedUniforms.uAuroraCyan,
+        uAuroraViolet: sharedUniforms.uAuroraViolet,
+        uAuroraIntensity: sharedUniforms.uAuroraIntensity,
+        uMoonDir: sharedUniforms.uMoonDir,
+        uCabinLightPos: sharedUniforms.uCabinLightPos,
+        uBuoyLightPos: sharedUniforms.uBuoyLightPos,
+        uBoatLightPos: sharedUniforms.uBoatLightPos,
+        uFogColor: { value: scene.fog.color },
+        uFogDensity: { value: scene.fog.density }
+      },
+      vertexShader: `
+        uniform float uTime;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 p = position;
+          float w1 = sin(p.x * 0.30 + uTime * 1.25) * 0.12;
+          float w2 = cos(p.z * 0.36 - uTime * 1.05 + p.x * 0.12) * 0.095;
+          float w3 = sin((p.x * 0.65 - p.z * 0.50) + uTime * 1.85) * 0.045;
+          float islandDamp = smoothstep(6.0, 14.0, length(p.xz - vec2(-0.3, 0.4)));
+          p.y += (w1 + w2 + w3) * (0.3 + 0.7 * islandDamp);
+
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        ${GLSL_NOISE}
+        uniform float uTime;
+        uniform vec3 uAuroraGreen;
+        uniform vec3 uAuroraCyan;
+        uniform vec3 uAuroraViolet;
+        uniform float uAuroraIntensity;
+        uniform vec3 uMoonDir;
+        uniform vec3 uCabinLightPos;
+        uniform vec3 uBuoyLightPos;
+        uniform vec3 uBoatLightPos;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+
+        varying vec3 vWorldPos;
+
+        vec3 calcWaterNormal(vec2 xz, float t) {
+          float e = 0.14;
+          // Elongated horizontal sea ripples (higher Z frequency than X!)
+          vec2 uvA = vec2(xz.x * 0.32, xz.y * 0.85) + vec2(t * 0.22, -t * 0.34);
+          vec2 uvB = vec2(xz.x * 0.75, xz.y * 1.95) + vec2(-t * 0.31, t * 0.48);
+          float h0 = fbm(uvA) * 0.62 + vnoise(uvB) * 0.38;
+          float hx = fbm(uvA + vec2(e, 0.0)) * 0.62 + vnoise(uvB + vec2(e * 2.0, 0.0)) * 0.38;
+          float hz = fbm(uvA + vec2(0.0, e)) * 0.62 + vnoise(uvB + vec2(0.0, e * 2.0)) * 0.38;
+          return normalize(vec3((h0 - hx) * 1.55, 1.0, (h0 - hz) * 2.15));
+        }
+
+        // Broken horizontal wave-stripe reflection column for localized lights
+        vec3 waterColumnGlow(vec3 wp, vec3 n, vec3 lightPos, vec3 lightCol, float widthX, float reachZ, float intensity) {
+          float dz = wp.z - lightPos.z;
+          if (dz < -1.5) return vec3(0.0);
+          float dx = (wp.x - lightPos.x) + n.x * 2.4;
+          float colMask = exp(-(dx * dx) / (widthX * widthX * (1.0 + max(dz, 0.0) * 0.08)));
+          float zAtten = exp(-max(dz, 0.0) / reachZ) * smoothstep(-1.5, 1.2, dz);
+          // Crisp broken horizontal wave facets!
+          float waveBands = smoothstep(0.18, 0.78, 0.5 + 0.5 * sin(wp.z * 5.2 + n.z * 16.0 - uTime * 3.4));
+          return lightCol * colMask * zAtten * (0.32 + 0.68 * waveBands) * intensity;
+        }
+
+        void main() {
+          vec3 viewDir = normalize(cameraPosition - vWorldPos);
+          vec3 n = calcWaterNormal(vWorldPos.xz, uTime);
+
+          float fresnel = pow(1.0 - clamp(dot(viewDir, n), 0.0, 1.0), 3.2);
+          fresnel = clamp(0.18 + 0.76 * fresnel, 0.0, 0.94);
+
+          // Reflected Sky + Vivid Emerald & Violet Aurora Bands on the Sea!
+          vec3 refl = reflect(-viewDir, n);
+          float ry = clamp(refl.y, 0.01, 1.0);
+          float sx = refl.x / max(abs(refl.z), 0.3);
+
+          float arch1 = 0.18 + 0.07 * sin(sx * 2.3 + uTime * 0.16);
+          float d1 = ry - arch1;
+          float b1 = smoothstep(-0.12, 0.02, d1) * exp(-max(d1, 0.0) * 5.2);
+
+          float arch2 = 0.09 + 0.05 * cos(sx * 3.1 - uTime * 0.13 + 1.4);
+          float d2 = ry - arch2;
+          float b2 = smoothstep(-0.09, 0.02, d2) * exp(-max(d2, 0.0) * 6.5);
+
+          vec3 aRefl = (mix(uAuroraGreen, uAuroraCyan, 0.32) * b1 * 0.78
+                      + mix(uAuroraViolet, uAuroraGreen, 0.28) * b2 * 0.66) * uAuroraIntensity;
+          float waveBreak = 0.58 + 0.42 * sin(vWorldPos.z * 4.4 + n.x * 12.0 - uTime * 2.6);
+
+          vec3 reflSky = vec3(0.04, 0.11, 0.19) + aRefl * waveBreak;
+
+          // Deep polar ocean base
+          vec3 deepSea = vec3(0.025, 0.075, 0.135);
+          vec3 icyShallows = vec3(0.06, 0.20, 0.28);
+          float nearShore = 1.0 - smoothstep(6.8, 13.5, length((vWorldPos.xz - vec2(-0.4, 0.4)) * vec2(0.70, 1.18)));
+          vec3 baseSea = mix(deepSea, icyShallows, nearShore * 0.65);
+
+          vec3 col = mix(baseSea, reflSky, fresnel);
+
+          // 1. Crisp Dancing Silver-White Moon Path on Right-Center Water (matching reference!)
+          vec3 mDir = normalize(vec3(uMoonDir.x, max(uMoonDir.y, 0.075), uMoonDir.z));
+          vec3 nAniso = normalize(vec3(n.x * 2.6, n.y, n.z * 0.38));
+          vec3 hMoon = normalize(mDir + viewDir);
+          float moonSpec = pow(max(dot(nAniso, hMoon), 0.0), 140.0) * 1.45
+                         + pow(max(dot(nAniso, hMoon), 0.0), 32.0) * 0.22;
+          // Shadow moon path slightly directly behind the island
+          float islandBlock = smoothstep(2.5, 6.5, abs(vWorldPos.x - 1.5)) + step(vWorldPos.z, 2.0);
+          col += vec3(0.95, 0.96, 0.92) * moonSpec * clamp(islandBlock, 0.35, 1.0);
+
+          // 2. Warm Amber Cabin Window Shimmer (natural broken ripples, NEVER blown-out white!)
+          col += waterColumnGlow(vWorldPos, n, uCabinLightPos, vec3(1.0, 0.56, 0.18), 2.1, 16.0, 0.68);
+
+          // 3. Left Foreground Emerald Buoy Reflection
+          col += waterColumnGlow(vWorldPos, n, uBuoyLightPos, vec3(0.12, 0.95, 0.58), 1.25, 10.5, 0.62);
+
+          // 4. Right Fishing Trawler Warm Lantern Reflection
+          col += waterColumnGlow(vWorldPos, n, uBoatLightPos, vec3(1.0, 0.72, 0.32), 1.35, 13.0, 0.58);
+
+          // Subtle icy foam ring around central snow skerry
+          float skerryD = length((vWorldPos.xz - vec2(-0.5, 0.3)) * vec2(0.72, 1.18)) + fbm(vWorldPos.xz * 2.0 + uTime * 0.2) * 0.7;
+          float foam = smoothstep(9.5, 8.6, skerryD) * smoothstep(7.6, 8.5, skerryD);
+          col = mix(col, vec3(0.68, 0.84, 0.93), foam * 0.55);
+
+          float distCam = length(cameraPosition - vWorldPos);
+          float fogF = 1.0 - exp(-uFogDensity * uFogDensity * distCam * distCam);
+          col = mix(col, uFogColor, clamp(fogF, 0.0, 0.85));
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    scene.add(new THREE.Mesh(waterGeo, waterMat));
+
+    // =========================================================================
+    // 6. CENTRAL SNOW ISLAND + DETAILED NORDIC CABIN WITH VISIBLE COZY INTERIOR
+    // =========================================================================
+    const islandGroup = new THREE.Group();
+    scene.add(islandGroup);
+
+    const snowMat = new THREE.MeshStandardMaterial({
+      color: 0xe6f4ff,
+      emissive: 0x3b6990,
+      emissiveIntensity: 0.36,
+      roughness: 0.68,
+      metalness: 0.04
+    });
+    const darkRockMat = new THREE.MeshStandardMaterial({ color: 0x223248, roughness: 0.85, metalness: 0.06 });
+    const timberMat = new THREE.MeshStandardMaterial({
+      color: 0x5c3820,
+      emissive: 0x1f1108,
+      emissiveIntensity: 0.25,
+      roughness: 0.78,
+      metalness: 0.05
+    });
+    const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x1c222d, roughness: 0.55, metalness: 0.35 });
+
+    // Organic low-profile snow skerry island (matching reference height & silhouette!)
+    {
+      const moundGeo = new THREE.CylinderGeometry(8.8, 10.4, 1.15, 64, 5);
+      const pos = moundGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let x = pos.getX(i) * 1.32;
+        let y = pos.getY(i);
+        let z = pos.getZ(i) * 0.78;
+        const ang = Math.atan2(z, x);
+        const rad = Math.hypot(x, z);
+        const edgeNoise = Math.sin(ang * 3.0 + 0.6) * 0.95 + Math.cos(ang * 5.0 - 1.1) * 0.55;
+        const sc = (rad + edgeNoise * 0.42) / Math.max(rad, 0.001);
+        x *= sc; z *= sc;
+        if (y > 0) {
+          const dome = Math.max(0, 1.0 - Math.pow(rad / 13.5, 1.85));
+          y = 0.16 + dome * 0.72 + Math.sin(x * 0.65) * Math.cos(z * 0.75) * 0.09;
+        } else {
+          y = -0.55;
+        }
+        pos.setXYZ(i, x, y, z);
+      }
+      moundGeo.computeVertexNormals();
+      const snowIsland = new THREE.Mesh(moundGeo, snowMat);
+      snowIsland.position.set(-0.5, 0.06, 0.3);
+      snowIsland.receiveShadow = true;
+      islandGroup.add(snowIsland);
+
+      const rockRim = new THREE.Mesh(new THREE.CylinderGeometry(9.2, 10.6, 0.38, 44), darkRockMat);
+      rockRim.scale.set(1.31, 1, 0.77);
+      rockRim.position.set(-0.5, -0.08, 0.3);
+      islandGroup.add(rockRim);
+    }
+
+    // Small drifting ice floes around island
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.4;
+      const rx = 13.2 + (i % 3) * 2.4;
+      const rz = 7.8 + ((i * 5) % 3) * 1.8;
+      const floe = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55 + (i % 3) * 0.3, 0.68 + (i % 3) * 0.3, 0.14, 7),
+        snowMat
+      );
+      floe.position.set(Math.cos(a) * rx - 0.5, 0.01, Math.sin(a) * rz + 0.4);
+      floe.rotation.y = i * 0.9;
+      islandGroup.add(floe);
+    }
+
+    // Nordic Timber Cabin with Real Visible Cozy Interior!
+    const cabinGroup = new THREE.Group();
+    cabinGroup.position.set(-0.5, 0.78, -0.2);
+    cabinGroup.rotation.y = -0.34; // Classic 3/4 angle showing front glass gable + right timber side wall!
+    islandGroup.add(cabinGroup);
+
+    const cabinW = 4.6, cabinH = 2.35, cabinD = 4.3, roofPeakH = 1.85;
+
+    // Deck platform
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.22, 5.5), timberMat);
+    deck.position.set(-0.15, 0.11, 0.35);
+    deck.receiveShadow = true;
+    cabinGroup.add(deck);
+
+    // Interior warm room (back wall, side walls, floor, glowing stove & pendant lamp!)
+    {
+      const interiorWallMat = new THREE.MeshStandardMaterial({
+        color: 0xd97724,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.85,
+        roughness: 0.75,
+        side: THREE.DoubleSide
+      });
+      // Back wall (-Z), Left wall (-X), Right wall (+X)
+      const backW = new THREE.Mesh(new THREE.BoxGeometry(cabinW, cabinH, 0.18), timberMat);
+      backW.position.set(0, 0.22 + cabinH / 2, -cabinD / 2 + 0.09);
+      const backInner = new THREE.Mesh(new THREE.PlaneGeometry(cabinW - 0.3, cabinH - 0.2), interiorWallMat);
+      backInner.position.set(0, 0.22 + cabinH / 2, -cabinD / 2 + 0.20);
+
+      const leftW = new THREE.Mesh(new THREE.BoxGeometry(0.18, cabinH, cabinD), timberMat);
+      leftW.position.set(-cabinW / 2 + 0.09, 0.22 + cabinH / 2, 0);
+      const rightW = new THREE.Mesh(new THREE.BoxGeometry(0.18, cabinH, cabinD), timberMat);
+      rightW.position.set(cabinW / 2 - 0.09, 0.22 + cabinH / 2, 0);
+
+      cabinGroup.add(backW, backInner, leftW, rightW);
+
+      // Rear gable triangle
+      const triShape = new THREE.Shape();
+      triShape.moveTo(-cabinW / 2, 0);
+      triShape.lineTo(cabinW / 2, 0);
+      triShape.lineTo(0, roofPeakH);
+      triShape.closePath();
+      const rearGable = new THREE.Mesh(new THREE.ShapeGeometry(triShape), timberMat);
+      rearGable.position.set(0, 0.22 + cabinH, -cabinD / 2 + 0.05);
+      cabinGroup.add(rearGable);
+
+      // Cozy glowing fireplace stove & table silhouette inside!
+      const stove = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.95, 12), darkTrimMat);
+      stove.position.set(0.95, 0.7, -0.35);
+      const fireCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xffb74d })
+      );
+      fireCore.position.set(0.95, 0.72, -0.18);
+
+      const ceilingLamp = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffdfa0 })
+      );
+      ceilingLamp.position.set(-0.35, 2.35, 0.35);
+      cabinGroup.add(stove, fireCore, ceilingLamp);
+    }
+
+    // Translucent warm amber glass front wall + crisp dark timber framing!
+    const glassPaneMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffa94d,
+      emissive: 0xea7618,
+      emissiveIntensity: 0.92,
+      transparent: true,
+      opacity: 0.78,
+      roughness: 0.15
+    });
+    {
+      const frontGlass = new THREE.Mesh(new THREE.PlaneGeometry(cabinW - 0.36, cabinH - 0.2), glassPaneMat);
+      frontGlass.position.set(0, 0.22 + cabinH / 2, cabinD / 2 - 0.04);
+      cabinGroup.add(frontGlass);
+
+      const triGlassShape = new THREE.Shape();
+      const gw = cabinW - 0.42;
+      const gh = roofPeakH - 0.18;
+      triGlassShape.moveTo(-gw / 2, 0);
+      triGlassShape.lineTo(gw / 2, 0);
+      triGlassShape.lineTo(0, gh);
+      triGlassShape.closePath();
+      const triGlass = new THREE.Mesh(new THREE.ShapeGeometry(triGlassShape), glassPaneMat);
+      triGlass.position.set(0, 0.22 + cabinH, cabinD / 2 - 0.04);
+      cabinGroup.add(triGlass);
+
+      // Corner & center vertical mullions strictly clipped to exact roof slope height!
+      for (const mx of [-cabinW / 2 + 0.09, -1.1, 0, 1.1, cabinW / 2 - 0.09]) {
+        const roofYAtX = roofPeakH * (1.0 - Math.abs(mx) / (cabinW / 2));
+        const totalH = cabinH + Math.max(0, roofYAtX - 0.05);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, totalH, 0.14), timberMat);
+        post.position.set(mx, 0.22 + totalH / 2, cabinD / 2 - 0.02);
+        cabinGroup.add(post);
+      }
+      const transBar = new THREE.Mesh(new THREE.BoxGeometry(cabinW, 0.13, 0.15), timberMat);
+      transBar.position.set(0, 0.22 + cabinH, cabinD / 2 - 0.02);
+      cabinGroup.add(transBar);
+
+      // Warm window on right side timber wall (+X)
+      const sideWin = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.1), glassPaneMat);
+      sideWin.rotation.y = Math.PI / 2;
+      sideWin.position.set(cabinW / 2 + 0.01, 1.48, 0.35);
+      cabinGroup.add(sideWin);
+    }
+
+    // Watertight Pitched Roof + Overhanging Snow Cap + Ridge Snow Cap (zero sky gap!)
+    {
+      const overhangX = 0.48;
+      const halfSpan = cabinW / 2 + overhangX;
+      const slopeAngle = Math.atan2(roofPeakH, cabinW / 2);
+      const slopeLen = halfSpan / Math.cos(slopeAngle);
+      const midX = halfSpan / 2;
+      const midY = 0.22 + cabinH + roofPeakH - Math.tan(slopeAngle) * midX;
+
+      for (const side of [-1, 1]) {
+        const board = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.15, cabinD + 0.68), darkTrimMat);
+        board.position.set(side * (midX - 0.04), midY, 0);
+        board.rotation.z = -side * slopeAngle;
+        board.castShadow = true;
+        cabinGroup.add(board);
+
+        const snowSlab = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.06, 0.22, cabinD + 0.74), snowMat);
+        snowSlab.position.set(side * (midX - 0.04), midY + 0.15, 0);
+        snowSlab.rotation.z = -side * slopeAngle;
+        snowSlab.receiveShadow = true;
+        cabinGroup.add(snowSlab);
+      }
+      // Solid ridge beam + snow ridge cap sealing the apex!
+      const ridgeBeam = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, cabinD + 0.72), darkTrimMat);
+      ridgeBeam.position.set(0, 0.22 + cabinH + roofPeakH - 0.02, 0);
+      const ridgeSnow = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, cabinD + 0.76, 12), snowMat);
+      ridgeSnow.rotation.x = Math.PI / 2;
+      ridgeSnow.position.set(0, 0.22 + cabinH + roofPeakH + 0.14, 0);
+      cabinGroup.add(ridgeBeam, ridgeSnow);
+    }
+
+    // Warm interior PointLight (balanced intensity so porch glows warmly without white-clipping!)
+    const hearthLight = new THREE.PointLight(0xff9238, 6.2, 16.0, 1.8);
+    hearthLight.position.set(-0.5, 2.2, 1.4);
+    hearthLight.castShadow = true;
+    scene.add(hearthLight);
+
+    // Black Iron Stove Chimney + Soft Billowing Smoke Sprite Plume
+    const chimneyWorldPos = new THREE.Vector3();
+    {
+      const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 1.95, 12), darkTrimMat);
+      chimney.position.set(0.95, 0.22 + cabinH + 1.35, -0.35);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.18, 12), darkTrimMat);
+      cap.position.set(0.95, 0.22 + cabinH + 2.42, -0.35);
+      cabinGroup.add(chimney, cap);
+
+      cabinGroup.updateMatrixWorld(true);
+      chimneyWorldPos.set(0.95, 0.22 + cabinH + 2.52, -0.35).applyMatrix4(cabinGroup.matrixWorld);
+    }
+
+    const SMOKE_COUNT = 54;
+    const smokeSprites = [];
+    for (let i = 0; i < SMOKE_COUNT; i++) {
+      const sMat = new THREE.SpriteMaterial({
+        map: softDotTex,
+        color: 0xf1f5f9,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false
+      });
+      const sp = new THREE.Sprite(sMat);
+      sp.userData = {
+        age: (i / SMOKE_COUNT) * 5.8,
+        life: 5.8,
+        vx: 0.18 + Math.random() * 0.12,
+        vz: -0.05 + (Math.random() - 0.5) * 0.08,
+        vy: 0.58 + Math.random() * 0.16,
+        wobble: Math.random() * Math.PI * 2
+      };
+      scene.add(sp);
+      smokeSprites.push(sp);
+    }
+
+    // Wooden Steps, Crates & Warm Festoon String Lights on Posts
+    {
+      const crateMat = new THREE.MeshStandardMaterial({ color: 0x7c502d, roughness: 0.8 });
+      for (let s = 0; s < 4; s++) {
+        const step = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.14, 0.68), timberMat);
+        step.position.set(1.0 + s * 0.22, 0.72 - s * 0.20, 2.9 + s * 0.76);
+        islandGroup.add(step);
+      }
+      for (const [w, h, d, x, y, z] of [
+        [0.52, 0.48, 0.52, 0.85, 1.02, 2.55],
+        [0.40, 0.40, 0.40, 1.38, 0.96, 2.82],
+        [0.48, 0.42, 0.48, 1.95, 0.26, 5.35]
+      ]) {
+        const c = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), crateMat);
+        c.position.set(x, y, z);
+        c.rotation.y = x * 0.5;
+        islandGroup.add(c);
+      }
+
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffc864 });
+      const posts = [
+        [-7.8, 0.62, 1.5],
+        [-5.0, 0.75, 2.0],
+        [-2.6, 0.82, 1.9],
+        [3.5, 0.76, 1.1],
+        [5.9, 0.65, 0.5]
+      ];
+      for (const [px, py, pz] of posts) {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.1, 8), timberMat);
+        p.position.set(px, py + 0.95, pz);
+        islandGroup.add(p);
+      }
+      const spans = [
+        [new THREE.Vector3(-7.8, 2.58, 1.5), new THREE.Vector3(-5.0, 2.72, 2.0)],
+        [new THREE.Vector3(-5.0, 2.72, 2.0), new THREE.Vector3(-2.6, 2.78, 1.9)],
+        [new THREE.Vector3(1.5, 2.72, 1.4), new THREE.Vector3(3.5, 2.68, 1.1)],
+        [new THREE.Vector3(3.5, 2.68, 1.1), new THREE.Vector3(5.9, 2.56, 0.5)]
+      ];
+      const wireMat = new THREE.LineBasicMaterial({ color: 0x1e293b });
+      for (const [pA, pB] of spans) {
+        const pts = [];
+        for (let i = 0; i <= 12; i++) {
+          const t = i / 12;
+          const pt = new THREE.Vector3().lerpVectors(pA, pB, t);
+          pt.y -= Math.sin(t * Math.PI) * 0.30;
+          pts.push(pt);
+          if (i > 0 && i < 12 && i % 2 === 0) {
+            const b = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), bulbMat);
+            b.position.copy(pt).add(new THREE.Vector3(0, -0.04, 0));
+            islandGroup.add(b);
+          }
+        }
+        islandGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
+      }
+
+      // Tall harbor lamp post on right side of island (like reference!)
+      const tallPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 3.6, 8), darkTrimMat);
+      tallPole.position.set(4.5, 2.35, -0.6);
+      const poleLamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), bulbMat);
+      poleLamp.position.set(4.5, 4.18, -0.6);
+      islandGroup.add(tallPole, poleLamp);
+    }
+
+    // Small pennant flag on front gable
+    const flagGeo = new THREE.PlaneGeometry(0.68, 0.38, 8, 2);
+    flagGeo.translate(0.34, 0, 0);
+    const flagMesh = new THREE.Mesh(
+      flagGeo,
+      new THREE.MeshStandardMaterial({ color: 0x14b8a6, side: THREE.DoubleSide, roughness: 0.65 })
+    );
+    const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.3, 6), darkTrimMat);
+    flagPole.position.set(-0.25, 3.65, 2.22);
+    flagMesh.position.set(-0.25, 4.18, 2.22);
+    cabinGroup.add(flagPole, flagMesh);
+
+    // =========================================================================
+    // 7. LEFT FOREGROUND: BOBBING GREEN NAVIGATION BEACON BUOY
+    // =========================================================================
+    const buoyGroup = new THREE.Group();
+    buoyGroup.position.set(-5.6, 0, 15.2);
+    scene.add(buoyGroup);
+
+    {
+      const buoyMetal = new THREE.MeshStandardMaterial({ color: 0x1c3b3e, roughness: 0.52, metalness: 0.6 });
+      const floatBase = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.3, 0.48, 24), darkRockMat);
+      floatBase.position.y = 0.14;
+      const snowRing = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.16, 10, 24), snowMat);
+      snowRing.rotation.x = Math.PI / 2;
+      snowRing.position.y = 0.38;
+      buoyGroup.add(floatBase, snowRing);
+
+      for (let i = 0; i < 4; i++) {
+        const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.055, 2.65, 8), buoyMetal);
+        leg.position.set(Math.cos(ang) * 0.52, 1.58, Math.sin(ang) * 0.52);
+        leg.rotation.z = Math.cos(ang) * 0.15;
+        leg.rotation.x = -Math.sin(ang) * 0.15;
+        buoyGroup.add(leg);
+      }
+      for (const ry of [1.05, 1.9, 2.65]) {
+        const rScale = 1.0 - (ry - 0.45) * 0.18;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.68 * rScale, 0.032, 8, 16), buoyMetal);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = ry;
+        buoyGroup.add(ring);
+      }
+
+      const beaconGlass = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.21, 0.21, 0.38, 16),
+        new THREE.MeshBasicMaterial({ color: 0x2ef7a0 })
+      );
+      beaconGlass.position.y = 2.92;
+      const beaconCap = new THREE.Mesh(new THREE.ConeGeometry(0.29, 0.18, 16), buoyMetal);
+      beaconCap.position.y = 3.20;
+      buoyGroup.add(beaconGlass, beaconCap);
+
+      const buoyLight = new THREE.PointLight(0x10f59a, 3.8, 12, 1.8);
+      buoyLight.position.y = 2.98;
+      buoyGroup.add(buoyLight);
+      buoyGroup.userData.light = buoyLight;
+    }
+
+    // =========================================================================
+    // 8. RIGHT MIDGROUND: ROCKING ARCTIC FISHING TRAWLER LIGHT-BOAT
+    // =========================================================================
+    const boatGroup = new THREE.Group();
+    boatGroup.position.set(13.8, 0, 1.6);
+    boatGroup.rotation.y = -2.62;
+    boatGroup.scale.setScalar(1.06);
+    scene.add(boatGroup);
+
+    {
+      const hullMat = new THREE.MeshStandardMaterial({ color: 0x243244, roughness: 0.65, metalness: 0.25 });
+      const trimRedMat = new THREE.MeshStandardMaterial({ color: 0x7c2d2d, roughness: 0.72 });
+      const cabinWhiteMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.65 });
+
+      const hullGeo = new THREE.BoxGeometry(4.8, 0.92, 1.72, 10, 2, 4);
+      const hp = hullGeo.attributes.position;
+      for (let i = 0; i < hp.count; i++) {
+        let x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i);
+        if (x > 0.5) {
+          const bowT = (x - 0.5) / 1.9;
+          z *= Math.max(0.10, 1.0 - bowT * 0.90);
+          y += bowT * 0.32;
+        }
+        if (y < 0) z *= 0.70;
+        hp.setXYZ(i, x, y, z);
+      }
+      hullGeo.computeVertexNormals();
+      const hull = new THREE.Mesh(hullGeo, hullMat);
+      hull.position.y = 0.34;
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.16, 1.50), trimRedMat);
+      stripe.position.y = 0.05;
+      boatGroup.add(hull, stripe);
+
+      const wheelhouse = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.05, 1.22), cabinWhiteMat);
+      wheelhouse.position.set(-0.45, 1.24, 0);
+      const wheelWin = new THREE.Mesh(new THREE.BoxGeometry(1.80, 0.36, 1.26), glassPaneMat);
+      wheelWin.position.set(-0.45, 1.42, 0);
+      const wheelRoof = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.12, 1.36), snowMat);
+      wheelRoof.position.set(-0.45, 1.82, 0);
+      boatGroup.add(wheelhouse, wheelWin, wheelRoof);
+
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 3.0, 8), darkTrimMat);
+      mast.position.set(1.05, 2.05, 0);
+      const mastLantern = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffd97d })
+      );
+      mastLantern.position.set(1.05, 3.55, 0);
+      const boatLight = new THREE.PointLight(0xffbe55, 4.2, 14, 1.8);
+      boatLight.position.set(1.05, 3.55, 0);
+      boatGroup.add(mast, mastLantern, boatLight);
+    }
+
+    // =========================================================================
+    // 9. SCULPTED CRAGGY ARCTIC ICEBERGS & TABULAR GLACIERS (远景冰山群)
+    // =========================================================================
+    const icebergMat = new THREE.MeshStandardMaterial({
+      color: 0xaad8f2,
+      emissive: 0x2c5c84,
+      emissiveIntensity: 0.34,
+      roughness: 0.52,
+      metalness: 0.06,
+      flatShading: true
+    });
+    const icebergSpecs = [
+      { x: -34, z: -28, sx: 16, sy: 6.2, sz: 9, seed: 1.1 },
+      { x: -18, z: -44, sx: 12, sy: 7.4, sz: 8, seed: 2.4 },
+      { x: 16,  z: -42, sx: 11, sy: 6.8, sz: 8, seed: 3.7 },
+      { x: 34,  z: -30, sx: 17, sy: 6.5, sz: 10, seed: 5.0 },
+      { x: 48,  z: -18, sx: 15, sy: 7.5, sz: 10, seed: 6.3 },
+      { x: -48, z: -15, sx: 15, sy: 5.8, sz: 10, seed: 7.6 }
+    ];
+    for (const sp of icebergSpecs) {
+      const geo = new THREE.IcosahedronGeometry(1.0, 2);
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        let vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
+        if (vy < -0.15) {
+          vy = -0.25;
+        } else {
+          const ridge = 1.0 - Math.abs(Math.sin(vx * 2.8 + sp.seed)) * 0.42;
+          const crag = Math.cos(vz * 3.5 - sp.seed * 1.7) * 0.22;
+          vy = Math.pow(Math.max(vy + 0.15, 0.0), 0.85) * ridge + crag * 0.25;
+          vx *= 1.0 + Math.sin(vy * 2.2 + sp.seed) * 0.18;
+        }
+        p.setXYZ(i, vx * sp.sx * 0.55, vy * sp.sy, vz * sp.sz * 0.55);
+      }
+      geo.computeVertexNormals();
+      const berg = new THREE.Mesh(geo, icebergMat);
+      berg.position.set(sp.x, -0.15, sp.z);
+      berg.rotation.y = sp.seed;
+      scene.add(berg);
+    }
+
+    // =========================================================================
+    // 10. ANIMATED FLAPPING SEAGULLS SOARING ACROSS THE AURORA SKY
+    // =========================================================================
+    const seagulls = [];
+    const gullMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7, side: THREE.DoubleSide });
+
+    function createSeagull() {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.56, 6), gullMat);
+      body.rotation.x = Math.PI / 2;
+      g.add(body);
+
+      const wings = [];
+      for (const side of [-1, 1]) {
+        const pivot = new THREE.Group();
+        const innerWing = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.20), gullMat);
+        innerWing.rotation.x = -Math.PI / 2;
+        innerWing.position.x = side * 0.27;
+        pivot.add(innerWing);
+
+        const outerPivot = new THREE.Group();
+        outerPivot.position.x = side * 0.52;
+        const outerWing = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.15), gullMat);
+        outerWing.rotation.x = -Math.PI / 2;
+        outerWing.rotation.z = side * -0.18;
+        outerWing.position.x = side * 0.21;
+        outerPivot.add(outerWing);
+        pivot.add(outerPivot);
+
+        g.add(pivot);
+        wings.push({ pivot, outerPivot, side });
+      }
+      g.userData.wings = wings;
+      return g;
+    }
+
+    for (let i = 0; i < 7; i++) {
+      const bird = createSeagull();
+      bird.scale.setScalar(0.75 + (i % 3) * 0.16);
+      bird.userData = {
+        ...bird.userData,
+        orbitRadiusX: 12 + (i % 4) * 4.8,
+        orbitRadiusZ: 8 + (i % 3) * 4.0,
+        baseY: 7.4 + (i % 4) * 1.35,
+        speed: 0.21 + (i % 3) * 0.05,
+        phase: (i / 7) * Math.PI * 2,
+        flapFreq: 5.5 + (i % 3) * 0.75
+      };
+      scene.add(bird);
+      seagulls.push(bird);
+    }
+
+    // =========================================================================
+    // 11. SOFT ROUND SNOWFLAKES
+    // =========================================================================
+    const SNOW_PARTICLES = 520;
+    const snowGeo = new THREE.BufferGeometry();
+    const snowPositions = new Float32Array(SNOW_PARTICLES * 3);
+    for (let i = 0; i < SNOW_PARTICLES; i++) {
+      snowPositions[i * 3] = (Math.random() - 0.5) * 68;
+      snowPositions[i * 3 + 1] = Math.random() * 24;
+      snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 60 + 6;
+    }
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+    const snowPoints = new THREE.Points(
+      snowGeo,
+      new THREE.PointsMaterial({
+        map: softDotTex,
+        color: 0xe0f2fe,
+        size: 0.22,
+        transparent: true,
+        opacity: 0.68,
+        depthWrite: false
+      })
+    );
+    scene.add(snowPoints);
+
+    // =========================================================================
+    // 12. CAMERA PRESETS, WASD FREE FLIGHT & PROCEDURAL OCEAN AUDIO
+    // =========================================================================
+    const CAMERA_PRESETS = [
+      { name: 'Free flight', pos: new THREE.Vector3(0.2, 3.85, 31.2), target: new THREE.Vector3(0.5, 3.55, -2.0) },
+      { name: 'Cabin hearth', pos: new THREE.Vector3(-3.8, 2.45, 10.6), target: new THREE.Vector3(-0.5, 2.05, 0.1) },
+      { name: 'Trawler & moon', pos: new THREE.Vector3(6.8, 2.35, 15.8), target: new THREE.Vector3(13.5, 2.0, 1.2) },
+      { name: 'Aurora zenith', pos: new THREE.Vector3(0.0, 1.85, 24.5), target: new THREE.Vector3(0.0, 11.5, -36.0) }
+    ];
+    let camPresetIdx = 0;
+    let camTransition = null;
+
+    const btnCam = document.getElementById('btn-cam');
+    const camLabel = document.getElementById('cam-label');
+    btnCam.addEventListener('click', () => {
+      camPresetIdx = (camPresetIdx + 1) % CAMERA_PRESETS.length;
+      const p = CAMERA_PRESETS[camPresetIdx];
+      camLabel.textContent = p.name;
+      camTransition = {
+        fromPos: camera.position.clone(),
+        toPos: p.pos.clone(),
+        fromTarget: controls.target.clone(),
+        toTarget: p.target.clone(),
+        t: 0
+      };
+    });
+
+    const btnStorm = document.getElementById('btn-storm');
+    const stormLabel = document.getElementById('storm-label');
+    btnStorm.addEventListener('click', () => {
+      auroraModeIdx = (auroraModeIdx + 1) % AURORA_MODES.length;
+      stormLabel.textContent = AURORA_MODES[auroraModeIdx].name;
+    });
+
+    let snowEnabled = true;
+    const btnSnow = document.getElementById('btn-snow');
+    btnSnow.addEventListener('click', () => {
+      snowEnabled = !snowEnabled;
+      snowPoints.visible = snowEnabled;
+      btnSnow.classList.toggle('active', snowEnabled);
+    });
+
+    const keys = {};
+    window.addEventListener('keydown', (e) => { keys[e.code] = true; camTransition = null; });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    let audioCtx = null, masterGain = null, soundOn = false;
+    const btnSound = document.getElementById('btn-sound');
+    const soundIcon = document.getElementById('sound-icon');
+    btnSound.addEventListener('click', () => {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 3, audioCtx.sampleRate);
+        const out = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < out.length; i++) {
+          const w = Math.random() * 2 - 1;
+          out[i] = ((last + 0.02 * w) / 1.02) * 2.5;
+          last = out[i] / 2.5;
+        }
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf; src.loop = true;
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 320;
+        const lfo = audioCtx.createOscillator();
+        lfo.frequency.value = 0.13;
+        const lfoG = audioCtx.createGain();
+        lfoG.gain.value = 160;
+        lfo.connect(lfoG); lfoG.connect(lp.frequency); lfo.start();
+        masterGain = audioCtx.createGain(); masterGain.gain.value = 0;
+        src.connect(lp); lp.connect(masterGain); masterGain.connect(audioCtx.destination);
+        src.start();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      soundOn = !soundOn;
+      masterGain.gain.setTargetAtTime(soundOn ? 0.14 : 0.0, audioCtx.currentTime, 0.35);
+      soundIcon.innerHTML = soundOn
+        ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>'
+        : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+      btnSound.classList.toggle('active', soundOn);
+    });
+
+    setTimeout(() => {
+      const toast = document.getElementById('hint-toast');
+      if (toast) toast.style.opacity = '0';
+    }, 6000);
+
+    // =========================================================================
+    // 13. ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const fwdVec = new THREE.Vector3();
+    const rightVec = new THREE.Vector3();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+      sharedUniforms.uTime.value = t;
+
+      const targetMode = AURORA_MODES[auroraModeIdx];
+      sharedUniforms.uAuroraGreen.value.lerp(targetMode.cGreen, dt * 2.4);
+      sharedUniforms.uAuroraCyan.value.lerp(targetMode.cCyan, dt * 2.4);
+      sharedUniforms.uAuroraViolet.value.lerp(targetMode.cViolet, dt * 2.4);
+      sharedUniforms.uAuroraIntensity.value = THREE.MathUtils.lerp(
+        sharedUniforms.uAuroraIntensity.value,
+        targetMode.intensity,
+        dt * 2.4
+      );
+
+      hearthLight.intensity = 5.9 + Math.sin(t * 7.2) * 0.45 + Math.cos(t * 12.7) * 0.25;
+
+      // Billowing soft smoke plume from cabin chimney
+      for (const sp of smokeSprites) {
+        const ud = sp.userData;
+        ud.age += dt;
+        if (ud.age >= ud.life) ud.age = 0;
+        const pNorm = ud.age / ud.life;
+        sp.position.set(
+          chimneyWorldPos.x + ud.vx * ud.age + Math.sin(t * 1.5 + ud.wobble) * 0.16 * pNorm,
+          chimneyWorldPos.y + ud.vy * ud.age,
+          chimneyWorldPos.z + ud.vz * ud.age
+        );
+        const s = 0.48 + pNorm * 2.25;
+        sp.scale.set(s, s, 1);
+        sp.material.opacity = Math.sin(pNorm * Math.PI) * 0.38 * (1.0 - pNorm * 0.42);
+      }
+
+      // Flutter pennant flag
+      const fp = flagGeo.attributes.position;
+      for (let i = 0; i < fp.count; i++) {
+        const fx = fp.getX(i);
+        fp.setZ(i, Math.sin(fx * 6.5 - t * 6.2) * 0.07 * fx);
+      }
+      fp.needsUpdate = true;
+
+      // Bobbing Green Buoy
+      const bw = sampleWaveJS(buoyGroup.position.x, buoyGroup.position.z, t);
+      buoyGroup.position.y = bw.y - 0.03;
+      buoyGroup.rotation.x = bw.pitch * 1.3;
+      buoyGroup.rotation.z = bw.roll * 1.3;
+      buoyGroup.userData.light.intensity = 3.2 + (0.6 + 0.4 * Math.sin(t * 3.1)) * 1.5;
+
+      // Rocking Fishing Trawler
+      const boatX = 13.8 + Math.sin(t * 0.13) * 0.65;
+      const boatZ = 1.6 + Math.cos(t * 0.10) * 0.50;
+      const tw = sampleWaveJS(boatX, boatZ, t);
+      boatGroup.position.set(boatX, tw.y - 0.02, boatZ);
+      boatGroup.rotation.x = tw.pitch * 1.15;
+      boatGroup.rotation.z = tw.roll * 1.45;
+      sharedUniforms.uBoatLightPos.value.set(boatX - 0.5, 3.3, boatZ + 0.5);
+
+      // Flapping Seagulls
+      for (const bird of seagulls) {
+        const ud = bird.userData;
+        const ang = t * ud.speed + ud.phase;
+        const nextAng = ang + 0.04;
+        bird.position.set(
+          Math.cos(ang) * ud.orbitRadiusX,
+          ud.baseY + Math.sin(ang * 2.0) * 0.75,
+          Math.sin(ang) * ud.orbitRadiusZ - 5.0
+        );
+        bird.lookAt(
+          Math.cos(nextAng) * ud.orbitRadiusX,
+          ud.baseY + Math.sin(nextAng * 2.0) * 0.75,
+          Math.sin(nextAng) * ud.orbitRadiusZ - 5.0
+        );
+        const glide = 0.55 + 0.45 * Math.sin(t * 0.8 + ud.phase * 2.0);
+        const flap = Math.sin(t * ud.flapFreq + ud.phase * 3.0) * 0.50 * glide;
+        for (const w of ud.wings) {
+          w.pivot.rotation.z = w.side * flap;
+          w.outerPivot.rotation.z = w.side * (flap * 0.65 - 0.12);
+        }
+      }
+
+      // Falling Snowflakes
+      if (snowEnabled) {
+        const sp = snowGeo.attributes.position;
+        for (let i = 0; i < SNOW_PARTICLES; i++) {
+          let sy = sp.getY(i) - dt * 1.35;
+          let sx = sp.getX(i) + Math.sin(t * 0.8 + i) * dt * 0.32;
+          if (sy < 0.1) { sy = 23.5; sx = (Math.random() - 0.5) * 68; }
+          sp.setX(i, sx); sp.setY(i, sy);
+        }
+        sp.needsUpdate = true;
+      }
+
+      if (camTransition) {
+        camTransition.t = Math.min(1, camTransition.t + dt * 0.85);
+        const k = camTransition.t * camTransition.t * (3 - 2 * camTransition.t);
+        camera.position.lerpVectors(camTransition.fromPos, camTransition.toPos, k);
+        controls.target.lerpVectors(camTransition.fromTarget, camTransition.toTarget, k);
+        if (camTransition.t >= 1) camTransition = null;
+      } else {
+        const moveSpeed = (keys['ShiftLeft'] || keys['ShiftRight'] ? 18 : 9) * dt;
+        camera.getWorldDirection(fwdVec);
+        fwdVec.y = 0; fwdVec.normalize();
+        rightVec.crossVectors(fwdVec, camera.up).normalize();
+        if (keys['KeyW'] || keys['ArrowUp']) { camera.position.addScaledVector(fwdVec, moveSpeed); controls.target.addScaledVector(fwdVec, moveSpeed); }
+        if (keys['KeyS'] || keys['ArrowDown']) { camera.position.addScaledVector(fwdVec, -moveSpeed); controls.target.addScaledVector(fwdVec, -moveSpeed); }
+        if (keys['KeyA'] || keys['ArrowLeft']) { camera.position.addScaledVector(rightVec, -moveSpeed); controls.target.addScaledVector(rightVec, -moveSpeed); }
+        if (keys['KeyD'] || keys['ArrowRight']) { camera.position.addScaledVector(rightVec, moveSpeed); controls.target.addScaledVector(rightVec, moveSpeed); }
+        camera.position.y = Math.max(0.85, camera.position.y);
+      }
+
+      controls.update();
+      composer.render();
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
